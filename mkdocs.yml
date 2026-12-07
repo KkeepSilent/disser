@@ -40,6 +40,9 @@ docs_dir: docs
 extra:
   version:
     provider: mike
+  languages:
+    ru: Русский
+    en: English
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/KkeepSilent/disser
@@ -48,6 +51,14 @@ extra:
 
 plugins:
   - search
+  - i18n:
+      default_language: ru
+      languages:
+        ru:
+          name: Русский
+          default: true
+        en:
+          name: English
 
 markdown_extensions:
   - attr_list
