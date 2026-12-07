@@ -7,10 +7,12 @@ import { ChartNoAxesCombined, Database, GraduationCap, ShieldCheck } from "lucid
 import { MentorPanel } from "@/components/MentorPanel";
 import { Simulator } from "@/components/Simulator";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { StaffSessionControls } from "@/components/StaffSessionControls";
 import type { AppUser } from "@/lib/server/auth";
+import type { StaffUser } from "@/lib/server/staff-auth";
 import type { MentorFeedback } from "@/lib/types";
 
-export function TradeApp({ user }: { user: AppUser }) {
+export function TradeApp({ user, staff }: { user: AppUser; staff: StaffUser | null }) {
   const { t, formatMoney } = useLanguage();
   const [balance, setBalance] = useState(user.balance);
   const [feedback, setFeedback] = useState<MentorFeedback[]>([]);
@@ -29,6 +31,7 @@ export function TradeApp({ user }: { user: AppUser }) {
           <LanguageToggle />
           <span className="rounded-md bg-paper px-3 py-2 text-sm font-semibold">{t("Демо-режим")} · {user.username} · {formatMoney(balance)}
           </span>
+          <StaffSessionControls staff={staff} />
         </div>
       </header>
 

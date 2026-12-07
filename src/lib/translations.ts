@@ -14,6 +14,7 @@ const english: Record<string, string> = {
   "Урок не найден.": "Lesson not found.", "Ответьте на все вопросы.": "Answer every question.",
   "Кабинет управления": "Management workspace", "Вход для администратора и модераторов.": "Sign in as an administrator or moderator.",
   "Войти": "Sign in", "Выйти": "Sign out", "Модератор": "Moderator", "Неверный логин или пароль.": "Incorrect username or password.",
+  "Выходим…": "Signing out…", "Не удалось выйти.": "Could not sign out.",
   "Не удалось войти.": "Could not sign in.", "Войдите в кабинет управления.": "Sign in to the management workspace.",
   "Проверьте логин и пароль.": "Check your username and password.", "Слишком много попыток. Повторите через 15 минут.": "Too many attempts. Try again in 15 minutes.",
   "Запрос с другого сайта запрещён.": "Requests from another website are not allowed.", "Доступно только администратору.": "Only the administrator can access this.",

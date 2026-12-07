@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageProvider";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { LessonEditor } from "@/components/LessonEditor";
+import { LogoutButton } from "@/components/StaffSessionControls";
 import type { StaffUser } from "@/lib/server/staff-auth";
 import type { EditableLesson } from "@/lib/learning";
 
@@ -17,11 +17,9 @@ export async function staffRequest(url: string, method = "GET", body?: unknown) 
 
 export function StaffDashboard({ staff }: { staff: StaffUser }) {
   const { t, language } = useLanguage();
-  const router = useRouter();
   const [lessons, setLessons] = useState<EditableLesson[]>([]);
   const [editing, setEditing] = useState<EditableLesson | "new" | null>(null);
   const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
     try { setLessons((await staffRequest("/api/staff/lessons")).lessons); }
@@ -29,13 +27,8 @@ export function StaffDashboard({ staff }: { staff: StaffUser }) {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  async function logout() {
-    setPending(true);
-    try { await staffRequest("/api/staff/logout", "POST"); router.replace("/admin/login"); router.refresh(); }
-    catch (error) { setError(error instanceof Error ? error.message : "Не удалось выйти."); setPending(false); }
-  }
   return <main className="mx-auto min-h-screen max-w-7xl px-4 py-6 sm:px-6">
-    <header className="panel mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg p-5"><div><h1 className="text-2xl font-black">{t("Кабинет управления")}</h1><p className="mt-1 text-sm text-ink/75">{staff.username} · {t(staff.role === "admin" ? "Администратор" : "Модератор")}</p></div><div className="flex flex-wrap items-center gap-3"><LanguageToggle /><Link className="text-sm text-steel underline" href="/obuchenie">{t("Обучение")}</Link><button className="min-h-11 rounded-md border border-ink/20 px-4" disabled={pending} onClick={() => void logout()}>{t("Выйти")}</button></div></header>
+    <header className="panel mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg p-5"><div><h1 className="text-2xl font-black">{t("Кабинет управления")}</h1><p className="mt-1 text-sm text-ink/75">{staff.username} · {t(staff.role === "admin" ? "Администратор" : "Модератор")}</p></div><div className="flex flex-wrap items-center gap-3"><LanguageToggle /><Link className="text-sm text-steel underline" href="/obuchenie">{t("Обучение")}</Link><LogoutButton /></div></header>
     {error && <p role="alert" className="mb-4 text-coral-deep">{t(error)}</p>}
     {staff.role === "admin" && <ModeratorManagement currentId={staff.id} />}
     {editing ? <LessonEditor key={editing === "new" ? "new" : `${editing.id}:${editing.version}`} lesson={editing === "new" ? undefined : editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />
