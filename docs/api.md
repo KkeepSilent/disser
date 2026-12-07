@@ -12,7 +12,7 @@
 
 ## Доступ и ошибки
 
-Демо-маршруты публичны. Управление пользователями требует `x-admin-key`. Ошибка — объект `{"error":"…"}`. 400 означает валидацию, 403 — отсутствие административного доступа, 409 — конфликт состояния/цены/капитала, 500 — серверную ошибку, 503 — отсутствующее окружение Supabase. Текущие обработчики: [src/app/api](../src/app/api).
+Демо-маршруты публичны. Управление пользователями требует сессию главного администратора. Ошибка — объект `{"error":"…"}`. 400 означает валидацию, 403 — отсутствие административного доступа, 409 — конфликт состояния/цены/капитала, 500 — серверную ошибку, 503 — отсутствующее окружение Supabase. Текущие обработчики: [src/app/api](../src/app/api).
 
 ## Маршруты
 
@@ -24,12 +24,12 @@
 | POST | `/api/trades` | scenario_id, session_id, side: buy/sell, quantity, stop_loss или null, expected_price | 201 live-состояние + trade |
 | POST | `/api/trades/:id/close` | scenario_id, session_id | 200 live-состояние + trade |
 | POST | `/api/simulations/restart` | scenario_id, session_id | 200 новый сеанс; старые позиции закрыты |
-| POST | `/api/demo/reset` | Заголовок x-admin-key | 200 `{ok:true,balance}` |
+| POST | `/api/demo/reset` | Заголовок сессия администратора | 200 `{ok:true,balance}` |
 | GET | `/api/demo/reset` | Authorization: Bearer CRON_SECRET | 200 `{ok:true,balance}` |
-| GET | `/api/users` | x-admin-key | 200 `{users:[…]}` |
-| POST | `/api/users` | x-admin-key; username, password, role, balance | 201 `{user:…}` |
-| PATCH | `/api/users/:id` | x-admin-key; необязательные username, password, role, balance | 200 `{user:…}` |
-| DELETE | `/api/users/:id` | x-admin-key | 200 `{ok:true}` |
+| GET | `/api/users` | сессия администратора | 200 `{users:[…]}` |
+| POST | `/api/users` | сессия администратора; username, password, role, balance | 201 `{user:…}` |
+| PATCH | `/api/users/:id` | сессия администратора; необязательные username, password, role, balance | 200 `{user:…}` |
+| DELETE | `/api/users/:id` | сессия администратора | 200 `{ok:true}` |
 
 `/api/auth/*`, `/api/market/candles`, `/api/simulations/advance` отсутствуют. Пользователь и актив из запроса не принимаются: демо-имя берётся из окружения, актив — из конфигурации сценария. Ценовые пути и seed в JSON запроса не принимаются.
 
@@ -64,6 +64,26 @@ Content-Type: application/json
 
 {"scenario_id":"uptrend-basics","session_id":"<uuid>","action":"speed","candle_ticks":3}
 ```
+
+## Обучение и сотрудники
+
+Все ответы — no-store. Изменяющие запросы проверяют Origin. Без сессии сотрудника — 401, недостаточная роль — 403, конфликт версии — 409, лимит входов — 429. Тело ошибки: объект с полем error.
+
+| Метод | Путь | Доступ и назначение |
+|---|---|---|
+| GET | /api/lessons | Опубликованные материалы и вопросы без ответов; прогресс текущего браузера |
+| POST | /api/lessons/:id/progress | Отметка чтения, создание httpOnly-cookie посетителя |
+| POST | /api/lessons/:id/attempts | version, answers: question_id + option_id; оценка и сохранение в БД |
+| POST | /api/staff/login | username + password; сессия сотрудника |
+| POST | /api/staff/logout | Отзыв сессии и cookie |
+| GET | /api/staff/accounts | Только администратор; список без хэшей паролей |
+| POST | /api/staff/accounts | Только администратор; создание модератора |
+| PATCH | /api/staff/accounts/:id | Только администратор; disabled: boolean для модератора |
+| GET | /api/staff/lessons | Администратор или модератор; материалы с ключами ответов для редактора |
+| POST | /api/staff/lessons | Администратор или модератор; новый урок |
+| PUT | /api/staff/lessons/:id | Администратор или модератор; полная запись с ожидаемой version |
+
+Описание структуры — [управление обучением](learning-management.md), типы — [learning.ts](../src/lib/learning.ts).
 
 ## Известные ограничения
 

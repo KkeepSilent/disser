@@ -1,9 +1,10 @@
+import { getStaff, isSameOrigin } from "@/lib/server/staff-auth";
 import { NextRequest, NextResponse } from "next/server";
-import { errorResponse, forbidden, hasAdminKey } from "@/lib/server/auth";
+import { errorResponse, forbidden } from "@/lib/server/auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 
 export async function GET(request: NextRequest) {
-  if (!hasAdminKey(request)) return forbidden();
+  if ((await getStaff())?.role !== "admin" || (request.method !== "GET" && !isSameOrigin(request))) return forbidden();
   try {
 
     const { data, error } = await getSupabaseAdmin()
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!hasAdminKey(request)) return forbidden();
+  if ((await getStaff())?.role !== "admin" || (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin)) return forbidden();
   try {
 
     const body = await request.json();

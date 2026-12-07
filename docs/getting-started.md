@@ -28,7 +28,6 @@
 | `SUPABASE_SERVICE_ROLE_KEY` | Альтернатива предыдущему ключу, используется если secret не задан | Только сервер |
 | `DEMO_USERNAME` | Общий аккаунт, по умолчанию `edu` | Сервер |
 | `DEMO_BALANCE` | Начальный баланс и сумма сброса, по умолчанию 25000; существующий баланс не перезаписывает | Сервер |
-| `ADMIN_API_KEY` | Ключ управления пользователями и ручного сброса; пустой запрещает доступ | Только сервер |
 | `CRON_SECRET` | Bearer-ключ ежедневного сброса Vercel | Только сервер |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Оставлены в примере для совместимости; текущий клиент их не использует | Публичные, необязательные |
 
@@ -42,6 +41,10 @@
 | `corepack pnpm lint` | ESLint |
 | `corepack pnpm typecheck` | TypeScript без генерации файлов |
 | `node --test scripts/*.test.mjs` | Проверка случайного генератора и правил наставника |
+
+## Управление уроками
+
+После схемы выполните `node scripts/seed-learning.mjs` и `node scripts/bootstrap-staff.mjs`. Вход сотрудников: `/admin/login`. Данные первого администратора находятся в локальном `.local/admin-credentials.json`. Подробности — [управление обучением](learning-management.md).
 
 ## Проверка
 

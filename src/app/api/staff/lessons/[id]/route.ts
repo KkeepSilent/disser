@@ -1,0 +1,20 @@
+import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
+import { HttpError, json, requireStaff, sameOrigin, staffError } from "@/lib/server/staff-auth";
+import { validateLesson } from "@/lib/learning";
+
+export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    sameOrigin(request);
+    const staff = await requireStaff();
+    const { id } = await context.params;
+    const body = await request.json();
+    if (!Number.isInteger(body?.version) || body.version < 1) throw new HttpError(400, "Обновите редактор урока.");
+    let value;
+    try { value = validateLesson(body); } catch (error) { throw new HttpError(400, error instanceof Error ? error.message : "Некорректный урок."); }
+    const { data, error } = await getSupabaseAdmin().from("course_lessons").update({ ...value, version: body.version + 1, updated_by: staff.id, updated_at: new Date().toISOString() }).eq("id", id).eq("version", body.version).select("id,version").maybeSingle();
+    if (error?.code === "23505") throw new HttpError(409, "Код урока уже занят.");
+    if (error) throw error;
+    if (!data) throw new HttpError(409, "Урок изменился. Обновите страницу.");
+    return json({ lesson: data });
+  } catch (error) { return staffError(error); }
+}

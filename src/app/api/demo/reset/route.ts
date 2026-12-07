@@ -1,5 +1,6 @@
+import { getStaff, isSameOrigin } from "@/lib/server/staff-auth";
 import { NextResponse } from "next/server";
-import { errorResponse, forbidden, getDemoBalance, getDemoUser, hasAdminKey, matchesSecret } from "@/lib/server/auth";
+import { errorResponse, forbidden, getDemoBalance, getDemoUser, matchesSecret } from "@/lib/server/auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ async function resetDemo() {
 }
 
 export async function POST(request: Request) {
-  return hasAdminKey(request) ? resetDemo() : forbidden();
+  return (await getStaff())?.role === "admin" && isSameOrigin(request) ? resetDemo() : forbidden();
 }
 
 export async function GET(request: Request) {

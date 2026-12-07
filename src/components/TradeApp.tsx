@@ -6,15 +6,14 @@ import { useState } from "react";
 import { ChartNoAxesCombined, Database, GraduationCap, ShieldCheck } from "lucide-react";
 import { MentorPanel } from "@/components/MentorPanel";
 import { Simulator } from "@/components/Simulator";
-import { UserManagement } from "@/components/UserManagement";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import type { AppUser } from "@/lib/server/auth";
 import type { MentorFeedback } from "@/lib/types";
 
 export function TradeApp({ user }: { user: AppUser }) {
-  const { t, language, setLanguage, formatMoney } = useLanguage();
+  const { t, formatMoney } = useLanguage();
   const [balance, setBalance] = useState(user.balance);
   const [feedback, setFeedback] = useState<MentorFeedback[]>([]);
-  const [demoVersion, setDemoVersion] = useState(0);
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
@@ -27,40 +26,12 @@ export function TradeApp({ user }: { user: AppUser }) {
           </nav>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            className="inline-flex h-11 w-12 items-center justify-center rounded-md border border-ink/15 bg-white transition hover:bg-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-steel"
-            aria-label={language === "ru" ? "Русский: переключить на английский" : "English: switch to Russian"}
-            title={language === "ru" ? "Русский → English" : "English → Русский"}
-            onClick={() => setLanguage(language === "ru" ? "en" : "ru")}
-          >
-            <svg aria-hidden="true" viewBox="0 0 30 20" width="30" height="20" className="overflow-hidden rounded-sm ring-1 ring-ink/10">
-              {language === "ru" ? <>
-                <path fill="#fff" d="M0 0h30v20H0z" />
-                <path fill="#0039a6" d="M0 6.667h30v6.666H0z" />
-                <path fill="#d52b1e" d="M0 13.333h30V20H0z" />
-              </> : <>
-                <path fill="#012169" d="M0 0h30v20H0z" />
-                <path stroke="#fff" strokeWidth="4" d="m0 0 30 20M30 0 0 20" />
-                <path stroke="#c8102e" strokeWidth="1.8" d="m0 0 30 20M30 0 0 20" />
-                <path stroke="#fff" strokeWidth="7" d="M15 0v20M0 10h30" />
-                <path stroke="#c8102e" strokeWidth="4" d="M15 0v20M0 10h30" />
-              </>}
-            </svg>
-          </button>
+          <LanguageToggle />
           <span className="rounded-md bg-paper px-3 py-2 text-sm font-semibold">{t("Демо-режим")} · {user.username} · {formatMoney(balance)}
           </span>
         </div>
       </header>
-      <UserManagement
-        currentUserId={user.id}
-        onSelfBalanceChange={setBalance}
-        onDemoReset={(nextBalance) => {
-          setBalance(nextBalance);
-          setFeedback([]);
-          setDemoVersion((version) => version + 1);
-        }}
-      />
+
 
       <section className="mb-6 grid gap-4 md:grid-cols-4">
         <Feature icon={<ChartNoAxesCombined size={21} />} title={t("Симулятор")} text={t("Сделки и баланс сохраняются в базе.")} />
@@ -74,7 +45,6 @@ export function TradeApp({ user }: { user: AppUser }) {
           <MentorPanel feedback={feedback} />
         </div>
         <Simulator
-          key={demoVersion}
           balance={balance}
           onBalanceChange={setBalance}
           onFeedback={(next) => setFeedback((current) => [...next, ...current].slice(0, 12))}

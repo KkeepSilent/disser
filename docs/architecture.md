@@ -69,7 +69,6 @@ sequenceDiagram
 | [src/components/MentorPanel.tsx](../src/components/MentorPanel.tsx) | Обратная связь и доступная шкала риска |
 | [src/components/Simulator.tsx](../src/components/Simulator.tsx) | Опрос, свечной график, сделки и журнал |
 | [src/components/TradeApp.tsx](../src/components/TradeApp.tsx) | Оболочка, баланс, накопление фидбека, демо-сброс |
-| [src/components/UserManagement.tsx](../src/components/UserManagement.tsx) | Административные формы и ключ в React |
 | [src/data/lessons.ts](../src/data/lessons.ts) | Четыре учебных модуля |
 | [src/data/scenarios.ts](../src/data/scenarios.ts) | Вероятностные параметры трёх рынков |
 | [src/lib/format-money.ts](../src/lib/format-money.ts) | Совместимый реэкспорт форматтера |
@@ -84,6 +83,10 @@ sequenceDiagram
 | [src/components/LanguageProvider.tsx](../src/components/LanguageProvider.tsx) | Язык RU/EN, локальная настройка и формат чисел |
 | [src/lib/translations.ts](../src/lib/translations.ts) | Словарь интерфейса и сообщений наставника |
 | [src/data/lesson-materials.ts](../src/data/lesson-materials.ts) | Четыре лекции на двух языках, примеры и упражнения |
+
+## Управление обучением
+
+Новые страницы `/obuchenie`, `/admin`, `/admin/login` используют отдельные API `/api/lessons*` и `/api/staff/*`. Пароли и сессии сотрудников отделены от демо-счёта. Материалы, вопросы и прогресс находятся в Supabase. Контракты и файлы — [управление обучением](learning-management.md).
 
 ## Известные ограничения
 

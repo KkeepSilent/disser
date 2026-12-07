@@ -8,3 +8,4 @@ TZ-*.md
 *.tsbuildinfo
 .vercel
 supabase/.temp/
+.local/

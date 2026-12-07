@@ -24,6 +24,7 @@ TradeMind Education — учебный симулятор с виртуальн�
 | [deployment](deployment.md) | Сборка и развёртывание |
 | [troubleshooting](troubleshooting.md) | Диагностика сбоев |
 | [glossary](glossary.md) | Термины |
+| [Управление обучением](learning-management.md) | Роли, кабинет, редактор, тесты и прогресс |
 | [roadmap](roadmap.md) | План до мая 2027 |
 
 ## Карта проекта

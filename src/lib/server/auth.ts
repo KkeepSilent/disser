@@ -62,10 +62,6 @@ export function matchesSecret(actual: string | null, expected: string | undefine
   return timingSafeEqual(digest(actual), digest(expected));
 }
 
-export function hasAdminKey(request: Request) {
-  return matchesSecret(request.headers.get("x-admin-key"), process.env.ADMIN_API_KEY);
-}
-
 export function unauthorized() {
   return NextResponse.json({ error: "Требуется вход в систему." }, { status: 401 });
 }
