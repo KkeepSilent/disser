@@ -2,6 +2,10 @@
   "name": "intelligent-trading-education-mvp",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=20 <25"
+  },
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
@@ -15,7 +19,8 @@
     "next": "^15.5.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "recharts": "^2.15.0"
+    "recharts": "^2.15.0",
+    "server-only": "0.0.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.7",

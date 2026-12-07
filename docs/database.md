@@ -1,59 +1,77 @@
 # База данных
 
-Таблицы приложения, привилегии и функции Postgres. Полная схема лежит в [supabase-schema.sql](../supabase-schema.sql).
+Полная схема — [supabase-schema.sql](../supabase-schema.sql), обновления — [migrations](../supabase/migrations).
 
 ## Оглавление
 
+- [Модель](#модель)
 - [Таблицы](#таблицы)
 - [Функции](#функции)
-- [Доступ и миграции](#доступ-и-миграции)
+- [Атомарность и доступ](#атомарность-и-доступ)
+- [Миграции](#миграции)
 - [Известные ограничения](#известные-ограничения)
+
+## Модель
+
+```mermaid
+erDiagram
+    app_users ||--o{ app_sessions : legacy
+    app_users ||--o{ simulation_sessions : owns
+    app_users ||--o{ trades : owns
+    simulation_sessions ||--o{ trades : contains
+```
 
 ## Таблицы
 
-| Таблица | Данные | Кто пишет |
-|---|---|---|
-| app_users | UUID, логин, bcrypt, роль, баланс, даты и время последнего сброса демо | Сид, сервер демо, админские RPC, RPC сделок |
-| app_sessions | UUID, user_id, SHA-256 токена, даты создания и истечения | Таблица прежней авторизации. Демо-режим её не читает и не записывает |
-| simulation_sessions | Пользователь, сценарий, балансы, индекс, статус, даты, candles и market_source | API журнала и RPC симулятора |
-| trades | Владелец, сессия, сценарий, актив, сторона, количество, цены, риск, статус и P&L | RPC сделок и продвижения |
+| Таблица | Основные поля и ограничения |
+|---|---|
+| app_users | UUID, уникальный username, bcrypt password_hash, role user/admin, неотрицательный balance numeric(18,2), created_at, updated_at, demo_reset_at |
+| app_sessions | UUID, user_id с каскадом, уникальный token_hash, expires_at; **не используется** после S0 |
+| simulation_sessions | user_id, scenario_id, starting_balance/current_balance, status active/closed/completed, даты; один active на пользователя и сценарий |
+| trades | user_id, session_id, scenario_id, asset_symbol, side, положительные entry_price/quantity, stop_loss, risk_percent, status open/closed/cancelled, exit_price, realized_pnl, entry_candle_index, даты |
 
-~~~mermaid
-erDiagram
-    APP_USERS ||--o{ APP_SESSIONS : has
-    APP_USERS ||--o{ SIMULATION_SESSIONS : owns
-    APP_USERS o|--o{ TRADES : owns
-    SIMULATION_SESSIONS o|--o{ TRADES : contains
-~~~
-
-Ссылки сделки допускают null для совместимости. У пользователя одна активная сессия на сценарий благодаря частичному уникальному индексу.
+| Поле live-сессии | Назначение |
+|---|---|
+| price_path / volume_path jsonb | Полный серверный путь из 1800 цен и объёмов, клиентам запрещён |
+| path_started_at | Начало рыночных часов |
+| path_paused_at / path_paused_seconds | Текущая пауза и накопленные секунды numeric с дробной частью |
+| candle_ticks | 1, 3, 5 или 15 тиков в свече |
+| candle_segments | История границ группировки: start_tick, start_index, candle_ticks |
+| last_processed_tick | Последний проверенный на стопы тик |
+| candles / current_candle_index / market_source | Исторические поля сохранены; новый источник random, индекс отражает текущую свечу |
 
 ## Функции
 
-Аргументы ниже указаны в порядке определения.
+| RPC / функция | Использование |
+|---|---|
+| set_app_user_password(text,text,numeric,text) | Сид владельцем проекта; устанавливает bcrypt и баланс |
+| authenticate_app_user(text,text) | Исторический парольный вход; приложение не вызывает |
+| create_app_user(text,text,numeric,text) | Создание пользователя администратором и начальное создание демо |
+| update_app_user(uuid,text,text,numeric,text) | Изменение переданных полей пользователя |
+| place_trade(uuid,uuid,text,text,text,numeric,numeric,numeric,integer) | Историческое открытие по свечному снимку; HTTP API больше не вызывает |
+| close_trade(uuid,uuid,numeric) | Внутреннее атомарное закрытие и P&L, вызывается live-функциями |
+| advance_simulation_session(uuid,uuid,integer) | Исторический шаг, не вызывается |
+| advance_simulation_session_atomic(uuid,uuid) | Исторический шаг со стопами, не вызывается |
+| restart_simulation_session(uuid,uuid), вариант с jsonb/text | Исторический рестарт снимка, не вызывается |
+| reset_demo_account(uuid,numeric) | Отмена открытых сделок, закрытие сессий, баланс и demo_reset_at |
+| live_tick(session,timestamptz) | Индекс по серверным часам с учётом пауз, внутренний helper |
+| process_live_session(uuid,uuid,timestamptz) | Блокировка и последовательная обработка пропущенных тиков/стопов |
+| get_live_state(text,text,jsonb,jsonb,numeric,text,uuid,integer,text,numeric,numeric,numeric,uuid) | Один RPC для чтения, pause/resume/speed, buy/sell/close/restart; возвращает только безопасную проекцию состояния |
 
-| Функция | Типы аргументов | Назначение |
-|---|---|---|
-| set_app_user_password | text, text, numeric, text | Установка bcrypt, баланса и роли для сида |
-| authenticate_app_user | text, text | Проверка логина и пароля |
-| create_app_user | text, text, numeric, text | Создание учётной записи |
-| update_app_user | uuid, text, text, numeric, text | Изменение переданных полей пользователя |
-| place_trade | uuid, uuid, text, text, text, numeric, numeric, numeric, integer | Открытие сделки и обновление баланса в транзакции |
-| close_trade | uuid, uuid, numeric | Закрытие и расчёт P&L |
-| advance_simulation_session | uuid, uuid, integer | Прежняя функция шага; текущий обработчик её не вызывает |
-| advance_simulation_session_atomic | uuid, uuid | Шаг и пакетная обработка стопов в транзакции |
-| restart_simulation_session | uuid, uuid, jsonb, text | Закрытие цикла и создание нового с переданным снимком |
-| restart_simulation_session | uuid, uuid | Прежняя сигнатура для совместимости |
-| reset_demo_account | uuid, numeric | Отменяет открытые позиции, завершает циклы и сбрасывает баланс. Время сброса отделяет текущий журнал от архивных сделок |
+Имя демо-пользователя берётся из серверного env и передаётся параметром RPC. Не используется `current_setting('app.demo_username')`: настройки соединения не сохраняются между REST-запросами. Отдельный `get_trades_dashboard` не нужен: S8 закрывает тот же `get_live_state`.
 
-Типы клиентской части перечислены в [симуляторе](simulator.md#типы).
+## Атомарность и доступ
 
-## Доступ и миграции
+Каждое live-действие блокирует строку `app_users` через `for update`, затем сессию. Обработка пропущенных стопов, проверка цены/капитала, сделка и баланс находятся в одной транзакции. Одновременные посетители сериализуются на общем счёте. Ошибка откатывает весь вызов. Время live-операции берётся после получения блокировки.
 
-RLS включена, права браузерных ролей отозваны. Прикладные RPC доступны `service_role`; функция сида рассчитана на владельца. Для работы сервера схема public доступна через Data API. [Документация Supabase](https://supabase.com/docs/guides/api/securing-your-api).
+RLS включена. У anon/authenticated нет прямого доступа к таблицам и прикладным RPC. `get_live_state` доступен только service_role, внутренние helpers — владельцу функции. SECURITY DEFINER использует пустой search_path и полные имена таблиц. Серверный ключ не передаётся браузеру.
 
-Для чистого проекта используйте полную схему. Для существующего сверьте наличные столбцы и функции с [миграциями](../supabase/migrations). Порядок файлов: продвижение свечей, затем снимки и атомарный шаг. История на сервере может использовать другие имена и версии. Перед откатом сохраните копию и проверьте совместимость приложения с целевой схемой. Готовых обратных миграций в проекте нет.
+## Миграции
+
+Применяйте отсутствующие файлы по имени. Обновление S12 завершает старые active-сессии и закрывает их позиции по последнему close сохранённого снимка, не удаляя историю. Затем добавляет live-функции. Последующие миграции уточняют ссылку на balance и расчёт индексов/общего числа свечей после смены скорости. Полная схема уже содержит исправленную функцию.
+
+[SQL-проверка](../supabase/tests/live-market.sql) создаёт изолированного тестового пользователя внутри транзакции и завершает её rollback. Проверяет пропущенный стоп, деньги, валидацию, свежесть, рестарт, паузу, группировку свечей, конец пути и закрытый RPC.
 
 ## Известные ограничения
 
-В существующих базах могут остаться старые таблицы уроков, пользователей и обратной связи. Новая схема их не создаёт. [ТЗ 2.8](../TZ-FIX-BUGS.md)
+S0: app_sessions сохранена, но не используется. В существующем проекте могут остаться исторические users/lessons/learning_modules/user_progress/ai_feedback; свежая схема их не создаёт. S12: пути конечные, автоматического фонового обработчика нет. [Развёртывание](deployment.md).

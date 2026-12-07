@@ -8,7 +8,7 @@ const config: Config = {
         ink: "#171717",
         paper: "#f7f5ef",
         mint: "#88d4ab",
-        coral: "#a83b32",
+        coral: { DEFAULT: "#f36f5f", deep: "#b23a2c" },
         steel: "#49627a"
       },
       boxShadow: {

@@ -14,7 +14,12 @@ export type Scenario = {
   asset: string;
   description: string;
   lessonFocus: string;
-  candles: Candle[];
+  startPrice: number;
+  drift: number;
+  volatility: number;
+  baseVolume: number;
+  candleTicks: number;
+  eventProfile?: { probability: number; amplitude: number; reversion: number };
 };
 
 export type TradeSide = "buy" | "sell";

@@ -1,6 +1,6 @@
 # Документация TradeMind Education
 
-TradeMind Education — учебный симулятор с виртуальным балансом, пошаговым рынком и журналом сделок.
+TradeMind Education — учебный симулятор с виртуальным балансом, случайным живым рынком и журналом сделок.
 
 ## Оглавление
 
@@ -17,8 +17,8 @@ TradeMind Education — учебный симулятор с виртуальн�
 | [architecture](architecture.md) | Слои, файлы и потоки запросов |
 | [database](database.md) | Таблицы, RPC и миграции |
 | [api](api.md) | HTTP-методы и примеры |
-| [auth](auth.md) | Вход, сессии и роли |
-| [market-data](market-data.md) | Binance, кэш и снимки |
+| [auth](auth.md) | Демо-режим и ключ администратора |
+| [market-data](market-data.md) | Серверный случайный путь, тики и свечи |
 | [simulator](simulator.md) | Сценарии, сделки и наставник |
 | [chart](chart.md) | Свечи, объём, оси и стопы |
 | [deployment](deployment.md) | Сборка и развёртывание |
@@ -39,4 +39,4 @@ flowchart LR
 
 ## Известные ограничения
 
-Состояние открытых работ описано в [roadmap](roadmap.md) и [ТЗ](../TZ-FIX-BUGS.md).
+S0/S12: общий счёт, глобальные пауза и скорость; стопы исполняются при запросах. Дальнейшие задачи — [roadmap](roadmap.md).

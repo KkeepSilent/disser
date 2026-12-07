@@ -1,79 +1,90 @@
 # Архитектура
 
-Next.js App Router объединяет серверные и клиентские части TradeMind Education.
+Next.js App Router объединяет UI и серверные API. Состояние рынка и денег находится в Supabase.
 
 ## Оглавление
 
 - [Слои](#слои)
 - [Открытие сделки](#открытие-сделки)
-- [Шаг по свечам](#шаг-по-свечам)
+- [Опрос](#опрос)
 - [Файлы](#файлы)
 - [Известные ограничения](#известные-ограничения)
 
 ## Слои
 
-Браузер вызывает Route Handlers. Обработчики проверяют сессию приложения и обращаются к Supabase Data API серверным клиентом. Таблицы закрыты правилами RLS и привилегиями Postgres. [Схема доступа](database.md).
+```mermaid
+flowchart LR
+    Browser["React: Simulator, TradeApp"] --> API["Next.js Route Handlers"]
+    API --> Generator["Node crypto: случайный путь"]
+    API --> DB["Supabase: один live RPC"]
+    Generator --> DB
+    DB --> Projection["Только прошлое, цена, баланс, журнал"]
+    Projection --> Browser
+```
+
+Серверные модули помечены `server-only`. Браузер не обращается к таблицам Supabase напрямую. Главная получает демо-пользователя и открывает приложение без входа. Привилегированный ключ используется только на сервере.
 
 ## Открытие сделки
 
-~~~mermaid
+```mermaid
 sequenceDiagram
-    participant B as Симулятор
-    participant N as Next.js API
-    participant D as Supabase
-    B->>N: POST /api/trades с индексом свечи
-    N->>D: Сессия пользователя и снимок
-    N->>D: place_trade с ценой снимка
-    D-->>N: Записанная сделка
-    N->>D: Запрос текущего баланса
-    N-->>B: Сделка и баланс
-~~~
+    participant B as Браузер
+    participant N as Next.js
+    participant D as Postgres
+    B->>N: POST /api/trades, expected_price
+    N->>D: get_live_state, action buy или sell
+    D->>D: FOR UPDATE пользователя и сессии
+    D->>D: Пропущенные тики и стопы
+    D->>D: Проверка цены, размера и капитала
+    D->>D: Сделка и баланс одной транзакцией
+    D-->>N: Безопасная проекция live
+    N-->>B: 201 или ошибка
+```
 
-## Шаг по свечам
+## Опрос
 
-~~~mermaid
-flowchart LR
-    A["Следующая свеча"] --> B["POST /api/simulations/advance"]
-    B --> C["Проверка сессии"]
-    C --> D["RPC: индекс, стопы, баланс"]
-    D --> E["Обновление графика и журнала"]
-~~~
+Раз в секунду один GET вызывает один RPC: пользователя, текущую сессию, часы, обработку стопов, OHLCV и баланс сервер читает внутри Postgres. Начальная инициализация также выполняется этим вызовом. При запросе с session_id новый путь не генерируется. Если сброс удалил активный цикл, следующий опрос повторяет инициализацию.
+
+Клиент ограничивает запросы одним выполняющимся опросом, отменяет запрос при смене сценария и перед изменением состояния, очищает interval на размонтировании. Ответы упорядочены по серверному snapshot_at; старый ответ не заменяет свежий. При возвращении вкладки выполняется дополнительная попытка опроса.
 
 ## Файлы
 
 | Файл | Ответственность |
 |---|---|
-| [src/app/page.tsx](../src/app/page.tsx) | Выбирает форму входа или приложение по серверной сессии. |
-| [src/app/layout.tsx](../src/app/layout.tsx) | Корневая разметка, язык и metadata. |
-| [src/app/globals.css](../src/app/globals.css) | Глобальные стили и Tailwind. |
-| [src/app/error.tsx](../src/app/error.tsx) | Граница ошибок страницы с кнопкой повторной попытки. |
-| [src/app/not-found.tsx](../src/app/not-found.tsx) | Экран 404. |
-| [src/app/robots.ts](../src/app/robots.ts) | Правила для поисковых роботов. |
-| [src/app/icon.svg](../src/app/icon.svg) | Иконка сайта. |
-| [src/app/api/auth/login/route.ts](../src/app/api/auth/login/route.ts) | Вход и создание сессии. |
-| [src/app/api/auth/logout/route.ts](../src/app/api/auth/logout/route.ts) | Выход и удаление сессии. |
-| [src/app/api/auth/me/route.ts](../src/app/api/auth/me/route.ts) | Текущий пользователь. |
-| [src/app/api/users/route.ts](../src/app/api/users/route.ts) | Список и создание пользователей. |
-| [src/app/api/users/[id]/route.ts](../src/app/api/users/%5Bid%5D/route.ts) | Изменение и удаление пользователя. |
-| [src/app/api/trades/route.ts](../src/app/api/trades/route.ts) | Журнал, создание сессии сценария и открытие сделки. |
-| [src/app/api/trades/[id]/close/route.ts](../src/app/api/trades/%5Bid%5D/close/route.ts) | Ручное закрытие сделки. |
-| [src/app/api/simulations/advance/route.ts](../src/app/api/simulations/advance/route.ts) | Переход на свечу и исполнение стопов. |
-| [src/app/api/simulations/restart/route.ts](../src/app/api/simulations/restart/route.ts) | Новый цикл с новым снимком. |
-| [src/app/api/market/candles/route.ts](../src/app/api/market/candles/route.ts) | Публичная выдача свечей. |
-| [src/components/LoginForm.tsx](../src/components/LoginForm.tsx) | Форма входа и ошибки. |
-| [src/components/TradeApp.tsx](../src/components/TradeApp.tsx) | Оболочка, баланс, выход, наставник и админка. |
-| [src/components/UserManagement.tsx](../src/components/UserManagement.tsx) | Формы управления пользователями. |
-| [src/components/Simulator.tsx](../src/components/Simulator.tsx) | Сценарии, свечи, сделки и журнал. |
-| [src/components/MentorPanel.tsx](../src/components/MentorPanel.tsx) | Карточки обратной связи и шкала риска. |
-| [src/components/LessonList.tsx](../src/components/LessonList.tsx) | Карточки и статусы уроков. |
-| [src/data/scenarios.ts](../src/data/scenarios.ts) | Сценарии и резервные свечи. |
-| [src/data/lessons.ts](../src/data/lessons.ts) | Данные учебного маршрута. |
-| [src/lib/mentor.ts](../src/lib/mentor.ts) | Проверки риска и дисциплины. |
-| [src/lib/types.ts](../src/lib/types.ts) | Общие модели данных. |
-| [src/lib/server/auth.ts](../src/lib/server/auth.ts) | Сессии, cookie, роли и обработка API-ошибок. |
-| [src/lib/server/supabase-admin.ts](../src/lib/server/supabase-admin.ts) | Серверный клиент с привилегированным ключом. |
-| [src/lib/server/market-data.ts](../src/lib/server/market-data.ts) | HTTP-загрузка, кэш и разбор снимка. |
+| [src/app/api/demo/reset/route.ts](../src/app/api/demo/reset/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/market/live/route.ts](../src/app/api/market/live/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/simulations/restart/route.ts](../src/app/api/simulations/restart/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/trades/route.ts](../src/app/api/trades/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/trades/[id]/close/route.ts](../src/app/api/trades/%5Bid%5D/close/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/users/route.ts](../src/app/api/users/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/users/[id]/route.ts](../src/app/api/users/%5Bid%5D/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/error.tsx](../src/app/error.tsx) | Граница ошибки и повторная попытка |
+| [src/app/globals.css](../src/app/globals.css) | Глобальные стили и Tailwind |
+| [src/app/icon.svg](../src/app/icon.svg) | Иконка сайта |
+| [src/app/layout.tsx](../src/app/layout.tsx) | Корневая разметка, язык и metadata |
+| [src/app/not-found.tsx](../src/app/not-found.tsx) | Страница 404 |
+| [src/app/page.tsx](../src/app/page.tsx) | Главная: демо-пользователь и TradeApp |
+| [src/app/robots.ts](../src/app/robots.ts) | Правила индексации |
+| [src/components/LessonList.tsx](../src/components/LessonList.tsx) | Карточки учебного маршрута |
+| [src/components/MentorPanel.tsx](../src/components/MentorPanel.tsx) | Обратная связь и доступная шкала риска |
+| [src/components/Simulator.tsx](../src/components/Simulator.tsx) | Опрос, свечной график, сделки и журнал |
+| [src/components/TradeApp.tsx](../src/components/TradeApp.tsx) | Оболочка, баланс, накопление фидбека, демо-сброс |
+| [src/components/UserManagement.tsx](../src/components/UserManagement.tsx) | Административные формы и ключ в React |
+| [src/data/lessons.ts](../src/data/lessons.ts) | Четыре учебных модуля |
+| [src/data/scenarios.ts](../src/data/scenarios.ts) | Вероятностные параметры трёх рынков |
+| [src/lib/format-money.ts](../src/lib/format-money.ts) | Совместимый реэкспорт форматтера |
+| [src/lib/format.ts](../src/lib/format.ts) | Деньги, проценты и знаковый P&L |
+| [src/lib/mentor.ts](../src/lib/mentor.ts) | Правила учебного риска |
+| [src/lib/server/auth.ts](../src/lib/server/auth.ts) | Создание демо, проверка admin/cron ключей, API-ошибки |
+| [src/lib/server/live-market.ts](../src/lib/server/live-market.ts) | Валидация API и единственный live RPC |
+| [src/lib/server/market-data.ts](../src/lib/server/market-data.ts) | Разбор исторического снимка; не источник live |
+| [src/lib/server/price-path.ts](../src/lib/server/price-path.ts) | Криптографический генератор пути и объёма |
+| [src/lib/server/supabase-admin.ts](../src/lib/server/supabase-admin.ts) | Серверный клиент Supabase |
+| [src/lib/types.ts](../src/lib/types.ts) | Общие модели |
+| [src/components/LanguageProvider.tsx](../src/components/LanguageProvider.tsx) | Язык RU/EN, локальная настройка и формат чисел |
+| [src/lib/translations.ts](../src/lib/translations.ts) | Словарь интерфейса и сообщений наставника |
+| [src/data/lesson-materials.ts](../src/data/lesson-materials.ts) | Четыре лекции на двух языках, примеры и упражнения |
 
 ## Известные ограничения
 
-Переход на свечу сводит запись к одному RPC. Чтение журнала всё ещё состоит из нескольких запросов к базе. [ТЗ 2C.8](../TZ-FIX-BUGS.md)
+S0/S12.11: один общий счёт и один active-цикл на сценарий. S12.9: нет постоянного фонового сервиса; catch-up выполняется при запросе. [Развёртывание](deployment.md).

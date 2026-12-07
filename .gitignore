@@ -6,3 +6,5 @@ dist
 *.log
 TZ-*.md
 *.tsbuildinfo
+.vercel
+supabase/.temp/
