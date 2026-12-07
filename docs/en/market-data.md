@@ -1,35 +1,15 @@
 # Market Data
 
-## Source
+## Price Generation
 
-The market uses a **server-side random price path** (not real Binance data):
+Price path is generated server-side using HMAC-SHA-256. New tick every second.
 
-- **Generator:** HMAC-SHA-256 with random seed (never sent to client)
-- **Tick rate:** 1 tick per second
-- **Candle size:** 15 ticks by default (15 seconds per candle)
-- **Path length:** 1800 ticks (30 minutes per session)
-
-## Scenario Parameters
-
-| Scenario | Start Price | Drift | Volatility | Description |
-|---|---|---|---|---|
-| Rising market | 67000 | +0.000015 | 0.0007 | Smooth uptrend |
-| False breakout | 76 | 0 | 0.0012 | Spikes with reversals |
-| Panic sell-off | 1900 | -0.00002 | 0.002 | High volatility decline |
+- Seed is not sent to the client — future prices are unpredictable
+- Scenario parameters define drift and volatility
+- Volume is generated per tick
 
 ## Candle Formation
 
-Each candle aggregates ticks:
-- `open` — first tick of the interval
-- `high` — maximum tick price
-- `low` — minimum tick price
-- `close` — last tick price
-- `volume` — sum of tick volumes
-
-## Future Data Protection
-
-The API returns **only past candles and the forming candle**. Future ticks are never sent. The `seed` is never exposed.
-
----
+Candles are aggregated from ticks on the server side. Volume is rendered on a separate hidden X axis.
 
 [Русский](../market-data.md) — переключиться на русский

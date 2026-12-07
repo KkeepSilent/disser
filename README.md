@@ -44,6 +44,11 @@ TradeMind Education — учебный тренажёр для отработк�
 | [Roadmap](docs/roadmap.md) | Этапы до мая 2027 |
 | [Глоссарий](docs/glossary.md) | Термины |
 
+### Language / Язык
+
+- [English](docs/en/README.md)
+- [Русский](docs/README.md)
+
 Проверка кода: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`.
 
 ---

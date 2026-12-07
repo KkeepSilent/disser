@@ -27,6 +27,11 @@ TradeMind Education — учебный симулятор с виртуальн�
 | [Управление обучением](learning-management.md) | Роли, кабинет, редактор, тесты и прогресс |
 | [roadmap](roadmap.md) | План до мая 2027 |
 
+### Language / Язык
+
+- [English](en/README.md)
+- [Русский](README.md)
+
 ## Карта проекта
 
 ~~~mermaid

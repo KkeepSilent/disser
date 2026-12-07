@@ -9,14 +9,4 @@
 | Empty chart | No session data | Click "Restart" to create new session |
 | Slow `GET /api/trades` | 3 round-trips to DB | Use `get_live_state` RPC (one round-trip) |
 
-## Build Checks
-
-```
-corepack pnpm lint      → exit 0
-corepack pnpm typecheck → exit 0
-corepack pnpm build     → exit 0
-```
-
----
-
 [Русский](../troubleshooting.md) — переключиться на русский

@@ -2,29 +2,16 @@
 
 TradeMind Education follows a layered architecture:
 
-```
-client → Next.js Route Handlers → Supabase (PostgREST + PostgreSQL)
-```
+- **Frontend:** Next.js 15 App Router, React 19, Tailwind 3, Recharts
+- **Backend:** Next.js serverless functions (API Routes)
+- **Database:** Supabase (PostgreSQL + PostgREST)
+- **Authentication:** HTTP-only cookie sessions via Supabase
 
-## Layers
+Key modules:
 
-| Layer | Responsibility |
-|---|---|
-| `src/app/` | Pages and API routes |
-| `src/components/` | UI components |
-| `src/lib/server/` | Server-only logic (auth, Supabase admin, market data) |
-| `src/lib/` | Shared models and rules |
-| `src/data/` | Scenarios and lessons |
-
-## Key Technologies
-
-- **Next.js 15** — App Router, server and client components
-- **React 19** — UI library
-- **TypeScript strict** — type safety
-- **Tailwind 3** — styling
-- **Recharts** — candlestick charts
-- **Supabase** — database and authentication
-
----
+- `Simulator` — trading interface, chart, order entry
+- `Mentor` — rule-based feedback after each trade
+- `UserManagement` — admin panel for users and balance
+- `LiveMarket` — server-side random price generation with HMAC-SHA-256
 
 [Русский](../architecture.md) — переключиться на русский
