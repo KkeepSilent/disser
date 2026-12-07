@@ -1,10 +1,9 @@
 "use client";
 
 import { useLanguage } from "@/components/LanguageProvider";
-
+import Link from "next/link";
 import { useState } from "react";
 import { ChartNoAxesCombined, Database, GraduationCap, ShieldCheck } from "lucide-react";
-import { LessonList } from "@/components/LessonList";
 import { MentorPanel } from "@/components/MentorPanel";
 import { Simulator } from "@/components/Simulator";
 import { UserManagement } from "@/components/UserManagement";
@@ -21,8 +20,11 @@ export function TradeApp({ user }: { user: AppUser }) {
     <main className="mx-auto min-h-screen w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
       <header className="mb-6 flex flex-col justify-between gap-4 rounded-lg border border-ink/10 bg-white/72 px-5 py-4 shadow-panel md:flex-row md:items-center">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wide text-coral-deep">Pre-seed MVP · free-first stack</p>
           <h1 className="mt-1 text-2xl font-black sm:text-3xl">TradeMind Education</h1>
+          <nav className="mt-2 flex gap-3 text-sm font-semibold">
+            <Link href="/" className="px-2 py-1 rounded-md hover:bg-paper">{t("Симулятор")}</Link>
+            <Link href="/obuchenie" className="px-2 py-1 rounded-md bg-steel/10 text-steel hover:bg-steel/20">{t("Обучение")}</Link>
+          </nav>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -69,7 +71,6 @@ export function TradeApp({ user }: { user: AppUser }) {
 
       <div className="grid gap-5 xl:grid-cols-[360px_1fr]">
         <div className="min-w-0 space-y-5">
-          <LessonList />
           <MentorPanel feedback={feedback} />
         </div>
         <Simulator

@@ -4,6 +4,7 @@ const english: Record<string, string> = {
   "Демо-режим": "Demo mode",
   "Язык интерфейса": "Interface language",
   "Симулятор": "Simulator",
+  "Обучение": "Learn",
   "Сделки и баланс сохраняются в базе.": "Trades and balance are saved to the database.",
   "Доступ к данным идёт через сервер.": "Data is accessed through the server.",
   "Рыночные данные": "Market data",
