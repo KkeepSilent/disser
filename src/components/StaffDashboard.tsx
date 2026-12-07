@@ -5,6 +5,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { LessonEditor } from "@/components/LessonEditor";
 import { LogoutButton } from "@/components/StaffSessionControls";
+import { StaffPasswordForm } from "@/components/StaffPasswordForm";
 import type { StaffUser } from "@/lib/server/staff-auth";
 import type { EditableLesson } from "@/lib/learning";
 
@@ -30,6 +31,7 @@ export function StaffDashboard({ staff }: { staff: StaffUser }) {
   return <main className="mx-auto min-h-screen max-w-7xl px-4 py-6 sm:px-6">
     <header className="panel mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg p-5"><div><h1 className="text-2xl font-black">{t("Кабинет управления")}</h1><p className="mt-1 text-sm text-ink/75">{staff.username} · {t(staff.role === "admin" ? "Администратор" : "Модератор")}</p></div><div className="flex flex-wrap items-center gap-3"><LanguageToggle /><Link className="text-sm text-steel underline" href="/obuchenie">{t("Обучение")}</Link><LogoutButton mode="staff" /></div></header>
     {error && <p role="alert" className="mb-4 text-coral-deep">{t(error)}</p>}
+    <StaffPasswordForm username={staff.username} />
     {staff.role === "admin" && <ModeratorManagement currentId={staff.id} />}
     {editing ? <LessonEditor key={editing === "new" ? "new" : `${editing.id}:${editing.version}`} lesson={editing === "new" ? undefined : editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />
       : <section className="panel rounded-lg p-5"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">{t("Уроки и тесты")}</h2><button className="min-h-11 rounded-md bg-ink px-4 text-white" onClick={() => setEditing("new")}>{t("Добавить урок")}</button></div>

@@ -6,7 +6,7 @@ const db = database();
 const { data: existing, error } = await db.from("staff_accounts").select("id").eq("role", "admin").maybeSingle();
 if (error) throw Error(error.message);
 if (existing) {
-  console.log("Administrator already exists. Its password has not been changed.");
+  console.log("Administrator already exists in Supabase. To change its password, use /admin → Change my password. The local credentials file is only the initial handoff; editing it does not change the database.");
 } else {
   const password = randomBytes(24).toString("base64url");
   const { hashStaffPassword } = loadTs("src/lib/server/staff-password.ts");

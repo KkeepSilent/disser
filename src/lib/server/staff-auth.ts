@@ -47,10 +47,11 @@ export async function requireStaff(adminOnly = false) {
   if (adminOnly && staff.role !== "admin") throw new HttpError(403, "Доступно только администратору.");
   return staff;
 }
-export async function createStaffSession(staffId: string, request: Request) {
+export async function createStaffSession(staffId: string, passwordHash: string, request: Request) {
   const token = randomBytes(32).toString("hex");
-  const { error } = await getSupabaseAdmin().from("staff_sessions").insert({ token_hash: digestToken(token), staff_id: staffId, expires_at: new Date(Date.now() + SESSION_SECONDS * 1000).toISOString() });
+  const { data: created, error } = await getSupabaseAdmin().rpc("create_staff_session", { p_staff_id: staffId, p_password_hash: passwordHash, p_token_hash: digestToken(token) });
   if (error) throw error;
+  if (!created) throw new HttpError(401, "Неверный логин или пароль.");
   const local = isLocalRequest(request);
   (await cookies()).set(STAFF_COOKIE, token, { httpOnly: true, secure: !local, sameSite: "strict", path: "/", maxAge: SESSION_SECONDS });
 }

@@ -1,6 +1,18 @@
 export type Language = "ru" | "en";
 
 const english: Record<string, string> = {
+  "Сменить мой пароль": "Change my password",
+  "Текущий пароль": "Current password",
+  "Повторите новый пароль": "Confirm new password",
+  "Сохранить новый пароль": "Save new password",
+  "Введите текущий пароль.": "Enter your current password.",
+  "Неверный текущий пароль.": "Incorrect current password.",
+  "Пароли не совпадают.": "Passwords do not match.",
+  "Новый пароль должен отличаться от текущего.": "Choose a password different from your current one.",
+  "Сессия или пароль изменились. Войдите заново.": "Your session or password has changed. Sign in again.",
+  "Не удалось подтвердить смену пароля. Попробуйте войти с новым паролем.": "Could not confirm the password change. Try signing in with your new password.",
+  "Пароль сохранён в базе. Все служебные сессии завершены. Войдите с новым паролем.": "Password saved to the database. All management sessions have ended. Sign in with your new password.",
+  "Пароль меняется для этого аккаунта на всех сайтах, подключённых к той же базе. После сохранения потребуется войти заново.": "This changes your account password on every site connected to the same database. You will need to sign in again after saving.",
   "Вход в симулятор": "Sign in to the simulator",
   "Введите логин и пароль. Баланс и сделки сохраняются в базе.": "Enter your username and password. Your balance and trades are saved to the database.",
   "Введите логин и пароль длиной до 72 байт.": "Enter a username and a password of up to 72 bytes.",

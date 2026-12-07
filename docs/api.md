@@ -79,6 +79,7 @@ Content-Type: application/json
 | POST | /api/lessons/:id/attempts | version, answers: question_id + option_id; оценка и сохранение в БД |
 | POST | /api/staff/login | username + password; сессия сотрудника |
 | POST | /api/staff/logout | Отзыв сессии и cookie |
+| POST | /api/staff/password | Сотрудник меняет свой пароль: currentPassword, newPassword, confirmPassword; новый хэш и отзыв всех его служебных сессий атомарны |
 | GET | /api/staff/accounts | Только администратор; список без хэшей паролей |
 | POST | /api/staff/accounts | Только администратор; создание модератора |
 | PATCH | /api/staff/accounts/:id | Только администратор; disabled: boolean для модератора |

@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     if (error) throw error;
     const valid = await verifyStaffPassword(body.password, data?.password_hash);
     if (!valid || !data || data.disabled) throw new HttpError(401, "Неверный логин или пароль.");
-    await createStaffSession(data.id, request);
+    await createStaffSession(data.id, data.password_hash, request);
     return json({ staff: { id: data.id, username: data.username, role: data.role } });
   } catch (error) { return staffError(error); }
 }
