@@ -1,4 +1,4 @@
-# Simulator
+﻿# Simulator
 
 ## Trading
 
@@ -9,8 +9,9 @@
 
 ## Mentor Feedback
 
-- Position size vs capital (≥25% = large position warning)
+- Position size vs capital (в‰Ґ25% = large position warning)
 - Risk percentage (>3% = warning)
-- Recent trades frequency (≥2 rapid trades = overtrading warning)
+- Recent trades frequency (в‰Ґ2 rapid trades = overtrading warning)
 
-[Русский](../simulator.md) — переключиться на русский
+[Р СѓСЃСЃРєРёР№](../simulator.md) вЂ” РїРµСЂРµРєР»СЋС‡РёС‚СЊСЃСЏ РЅР° СЂСѓСЃСЃРєРёР№
+

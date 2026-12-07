@@ -1,14 +1,14 @@
-# TradeMind Education
+﻿# TradeMind Education
 
 Educational trading simulator: random live market, Japanese candlesticks, virtual trades, Supabase and rule-based mentor.
 
-Next.js 15 · React 19 · TypeScript strict · Tailwind 3 · Recharts · Supabase
+Next.js 15 В· React 19 В· TypeScript strict В· Tailwind 3 В· Recharts В· Supabase
 
 ---
 
 ## About the Project
 
-TradeMind Education — учебный тренажёр для отработки торговых решений без риска реальных денег.
+TradeMind Education вЂ” СѓС‡РµР±РЅС‹Р№ С‚СЂРµРЅР°Р¶С‘СЂ РґР»СЏ РѕС‚СЂР°Р±РѕС‚РєРё С‚РѕСЂРіРѕРІС‹С… СЂРµС€РµРЅРёР№ Р±РµР· СЂРёСЃРєР° СЂРµР°Р»СЊРЅС‹С… РґРµРЅРµРі.
 
 - **Market:** random price path generated on the server (HMAC-SHA-256), new ticks every second
 - **Chart:** Japanese candlesticks with volume on a separate axis, price axis on the right
@@ -25,7 +25,7 @@ TradeMind Education — учебный тренажёр для отработк�
 2. `corepack pnpm install --frozen-lockfile`
 3. Copy `.env.example` to `.env.local`, specify `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
 4. Apply schema: `supabase-schema.sql`, then missing migrations from `supabase/migrations/`.
-5. `corepack pnpm dev` → http://127.0.0.1:3000 → access: `edu` / `123`.
+5. `corepack pnpm dev` в†’ http://127.0.0.1:3000 в†’ access: `edu` / `123`.
 
 ---
 
@@ -57,6 +57,7 @@ Code check: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm buil
 
 ---
 
-© 2026 [KkeepSilent](https://github.com/KkeepSilent). Code is open for review and non-commercial verification. Commercial use requires author's permission. Full terms: [LICENSE.md](../LICENSE.md).
+В© 2026 [KkeepSilent](https://github.com/KkeepSilent). Code is open for review and non-commercial verification. Commercial use requires author's permission. Full terms: [LICENSE.md](../LICENSE.md).
 
-[Русский](../README.md) — switch to Russian
+[Р СѓСЃСЃРєРёР№](../ru/README.md) вЂ” switch to Russian
+

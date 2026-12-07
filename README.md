@@ -33,16 +33,16 @@ TradeMind Education — учебный тренажёр для отработк�
 
 | Раздел | Содержание |
 |---|---|
-| [Индекс документации](docs/README.md) | Все руководства и карта проекта |
-| [Быстрый старт](docs/getting-started.md) | Окружение, env, Supabase, запуск |
-| [Архитектура](docs/architecture.md) | Компоненты, слои, потоки запросов |
-| [API](docs/api.md) / [База данных](docs/database.md) | Маршруты, RPC, транзакции, RLS |
-| [Рынок](docs/market-data.md) / [График](docs/chart.md) | Тики, свечи, защита будущего |
-| [Симулятор](docs/simulator.md) / [Доступ](docs/auth.md) | Сделки, наставник, сессии, админка |
-| [Деплой](docs/deployment.md) | Vercel, переменные, ограничения |
-| [Диагностика](docs/troubleshooting.md) | Ошибки и их исправление |
-| [Roadmap](docs/roadmap.md) | Этапы до мая 2027 |
-| [Глоссарий](docs/glossary.md) | Термины |
+| [Индекс документации](docs/ru/README.md) | Все руководства и карта проекта |
+| [Быстрый старт](docs/ru/getting-started.md) | Окружение, env, Supabase, запуск |
+| [Архитектура](docs/ru/architecture.md) | Компоненты, слои, потоки запросов |
+| [API](docs/ru/api.md) / [База данных](docs/ru/database.md) | Маршруты, RPC, транзакции, RLS |
+| [Рынок](docs/ru/market-data.md) / [График](docs/ru/chart.md) | Тики, свечи, защита будущего |
+| [Симулятор](docs/ru/simulator.md) / [Доступ](docs/ru/auth.md) | Сделки, наставник, сессии, админка |
+| [Деплой](docs/ru/deployment.md) | Vercel, переменные, ограничения |
+| [Диагностика](docs/ru/troubleshooting.md) | Ошибки и их исправление |
+| [Roadmap](docs/ru/roadmap.md) | Этапы до мая 2027 |
+| [Глоссарий](docs/ru/glossary.md) | Термины |
 
 ### Language / Язык
 

@@ -1,4 +1,4 @@
-# API
+﻿# API
 
 ## Routes
 
@@ -14,4 +14,5 @@
 | `/api/users` | GET/POST | Users management (admin) |
 | `/api/users/[id]` | PATCH/DELETE | Update/delete user (admin) |
 
-[Русский](../api.md) — переключиться на русский
+[Р СѓСЃСЃРєРёР№](../api.md) вЂ” РїРµСЂРµРєР»СЋС‡РёС‚СЊСЃСЏ РЅР° СЂСѓСЃСЃРєРёР№
+

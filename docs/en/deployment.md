@@ -1,4 +1,4 @@
-# Deployment
+﻿# Deployment
 
 ## GitHub Pages
 
@@ -17,4 +17,5 @@ Application can be deployed to Vercel. Required environment variables:
 - `DEMO_USERNAME`
 - `DEMO_BALANCE`
 
-[Русский](../deployment.md) — переключиться на русский
+[Р СѓСЃСЃРєРёР№](../deployment.md) вЂ” РїРµСЂРµРєР»СЋС‡РёС‚СЊСЃСЏ РЅР° СЂСѓСЃСЃРєРёР№
+

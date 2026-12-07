@@ -1,4 +1,4 @@
-# Architecture
+﻿# Architecture
 
 TradeMind Education follows a layered architecture:
 
@@ -9,9 +9,10 @@ TradeMind Education follows a layered architecture:
 
 Key modules:
 
-- `Simulator` — trading interface, chart, order entry
-- `Mentor` — rule-based feedback after each trade
-- `UserManagement` — admin panel for users and balance
-- `LiveMarket` — server-side random price generation with HMAC-SHA-256
+- `Simulator` вЂ” trading interface, chart, order entry
+- `Mentor` вЂ” rule-based feedback after each trade
+- `UserManagement` вЂ” admin panel for users and balance
+- `LiveMarket` вЂ” server-side random price generation with HMAC-SHA-256
 
-[Русский](../architecture.md) — переключиться на русский
+[Р СѓСЃСЃРєРёР№](../architecture.md) вЂ” РїРµСЂРµРєР»СЋС‡РёС‚СЊСЃСЏ РЅР° СЂСѓСЃСЃРєРёР№
+

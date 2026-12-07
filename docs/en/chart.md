@@ -1,4 +1,4 @@
-# Chart
+﻿# Chart
 
 ## Candlestick Chart
 
@@ -11,4 +11,5 @@
 
 Shows OHLC values and current price on hover.
 
-[Русский](../chart.md) — переключиться на русский
+[Р СѓСЃСЃРєРёР№](../chart.md) вЂ” РїРµСЂРµРєР»СЋС‡РёС‚СЊСЃСЏ РЅР° СЂСѓСЃСЃРєРёР№
+

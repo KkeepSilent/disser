@@ -1,4 +1,4 @@
-# Glossary
+﻿# Glossary
 
 | Term | Description |
 |---|---|
@@ -9,4 +9,5 @@
 | RLS | Row Level Security (Supabase) |
 | RPC | Remote Procedure Call (Supabase) |
 
-[Русский](../glossary.md) — переключиться на русский
+[Р СѓСЃСЃРєРёР№](../glossary.md) вЂ” РїРµСЂРµРєР»СЋС‡РёС‚СЊСЃСЏ РЅР° СЂСѓСЃСЃРєРёР№
+
