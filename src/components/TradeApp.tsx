@@ -29,7 +29,7 @@ export function TradeApp({ user, staff }: { user: AppUser; staff: StaffUser | nu
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <LanguageToggle />
-          <span className="rounded-md bg-paper px-3 py-2 text-sm font-semibold">{t("Демо-режим")} · {user.username} · {formatMoney(balance)}
+          <span className="rounded-md bg-paper px-3 py-2 text-sm font-semibold">{user.username} · {formatMoney(balance)}
           </span>
           <StaffSessionControls staff={staff} />
         </div>

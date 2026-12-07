@@ -143,6 +143,7 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
         const params = new URLSearchParams({ scenario_id: scenarioId });
         if (session.current) params.set("session_id", session.current);
         const response = await fetch(`/api/market/live?${params}`, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+        if (response.status === 401) { window.location.replace("/login"); return null; }
         const data = await response.json();
         if (disposed || controller.signal.aborted) return;
         if (!response.ok) {
@@ -203,7 +204,8 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ scenario_id: scenarioId, session_id: sessionId, ...values })
       });
-      const data = await response.json();
+      if (response.status === 401) { window.location.replace("/login"); return null; }
+        const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Не удалось выполнить действие.");
       applyState(data);
       return data as LiveState;

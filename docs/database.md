@@ -26,7 +26,7 @@ erDiagram
 | Таблица | Основные поля и ограничения |
 |---|---|
 | app_users | UUID, уникальный username, bcrypt password_hash, role user/admin, неотрицательный balance numeric(18,2), created_at, updated_at, demo_reset_at |
-| app_sessions | UUID, user_id с каскадом, уникальный token_hash, expires_at; **не используется** после S0 |
+| app_sessions | UUID, user_id с каскадом, уникальный token_hash, expires_at; используется S13: SHA-256 токена, TTL 7 дней и скользящее продление |
 | simulation_sessions | user_id, scenario_id, starting_balance/current_balance, status active/closed/completed, даты; один active на пользователя и сценарий |
 | trades | user_id, session_id, scenario_id, asset_symbol, side, положительные entry_price/quantity, stop_loss, risk_percent, status open/closed/cancelled, exit_price, realized_pnl, entry_candle_index, даты |
 
@@ -85,6 +85,10 @@ RLS включена. У anon/authenticated нет прямого доступа
 
 RLS включён, anon/authenticated не имеют прямых прав. Сервер использует service_role. Функции staff_login_guard, valid_course_quiz, submit_course_quiz работают как security invoker и не доступны публичным ролям. Версия и вопросы проверяются в транзакции submit_course_quiz. Подробности — [управление обучением](learning-management.md).
 
+## Пользовательские сессии S13
+
+login_app_session проверяет bcrypt и создаёт сессию. get_app_session читает пользователя и при необходимости продлевает TTL. get_authenticated_live_state проверяет сессию и рынок одним сетевым RPC. logout_app_sessions отзывает текущие пользовательский и служебный токены. Все новые функции доступны только service_role. Seed обновляет пароль edu, сохраняя баланс и сделки.
+
 ## Известные ограничения
 
-S0: app_sessions сохранена, но не используется. В существующем проекте могут остаться исторические users/lessons/learning_modules/user_progress/ai_feedback; свежая схема их не создаёт. S12: пути конечные, автоматического фонового обработчика нет. [Развёртывание](deployment.md).
+S13: app_sessions используется для входа пользователей. В существующем проекте могут остаться исторические users/lessons/learning_modules/user_progress/ai_feedback; свежая схема их не создаёт. S12: пути конечные, автоматического фонового обработчика нет. [Развёртывание](deployment.md).

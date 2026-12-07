@@ -1,7 +1,7 @@
 # TradeMind Education
 
 Учебный тренажёр: случайный живой рынок, японские свечи, виртуальные сделки, Supabase и наставник.
-Next.js 15 · React 19 · TypeScript · Tailwind 3 · Recharts. Демо без входа, один общий счёт.
+Next.js 15 · React 19 · TypeScript · Tailwind 3 · Recharts. Вход в симулятор по логину и паролю; отдельный кабинет сотрудников.
 
 ## Быстрый старт
 
@@ -9,7 +9,7 @@ Next.js 15 · React 19 · TypeScript · Tailwind 3 · Recharts. Демо без 
 2. Выполните `corepack pnpm install --frozen-lockfile` (pnpm 12.18.0).
 3. Настройте `.env.local` по `.env.example`, серверные ключи не публикуйте.
 4. Новый Supabase: выполните `supabase-schema.sql`. Существующий: только отсутствующие миграции.
-5. Выполните `corepack pnpm dev` и откройте http://127.0.0.1:3000.
+5. Выполните `corepack pnpm dev`, откройте http://127.0.0.1:3000 и войдите: `edu` / `123`.
 
 ## Документы
 
@@ -26,9 +26,9 @@ Next.js 15 · React 19 · TypeScript · Tailwind 3 · Recharts. Демо без 
 | [Roadmap](docs/roadmap.md) | Следующие этапы |
 
 Проверка: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`.
-Тесты: `node --test scripts/price-path.test.mjs`, `supabase/tests/live-market.sql` (SQL Editor).
+Тесты: `node --test scripts/*.test.mjs`; SQL: `supabase/tests/user-auth.sql`, `supabase/tests/live-market.sql`.
 
 ## Известные ограничения
 
-Общие баланс, позиции, пауза и скорость. Стопы обрабатываются при запросах с проверкой пропущенных тиков.
-Нет equity, полноценной маржи, комиссий, сохранения фидбека и прогресса уроков. Цены демонстрационные.
+Баланс, позиции, пауза и скорость общие только для вошедших в один аккаунт. Стопы обрабатываются при запросах с проверкой пропущенных тиков.
+Нет equity, полноценной маржи, комиссий и сохранения фидбека. Результаты тестов сохраняются. Цены демонстрационные.

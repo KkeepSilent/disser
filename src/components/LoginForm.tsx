@@ -1,0 +1,35 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/components/LanguageProvider";
+
+export function LoginForm() {
+  const { t } = useLanguage();
+  const [username, setUsername] = useState("edu");
+  const [password, setPassword] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); if (pending) return;
+    setPending(true); setError("");
+    try {
+      const response = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }), signal: AbortSignal.timeout(15000) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Не удалось войти.");
+      setPassword(""); window.location.replace("/");
+    } catch (error) { setError(error instanceof Error ? error.message : "Не удалось войти."); setPending(false); }
+  }
+  return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-8"><section className="panel rounded-lg p-6">
+    <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase text-steel">TradeMind Education</p><h1 className="mt-1 text-2xl font-black">{t("Вход в симулятор")}</h1></div><LanguageToggle /></div>
+    <p className="mb-5 text-sm text-ink/75">{t("Введите логин и пароль. Баланс и сделки сохраняются в базе.")}</p>
+    <form onSubmit={submit} className="space-y-4">
+      <label className="block text-sm font-medium">{t("Логин")}<input autoComplete="username" required minLength={2} maxLength={32} disabled={pending} value={username} onChange={event => setUsername(event.target.value)} className="mt-1 h-11 w-full rounded-md border border-ink/20 px-3 disabled:bg-paper" /></label>
+      <label className="block text-sm font-medium">{t("Пароль")}<input type="password" autoComplete="current-password" required maxLength={72} disabled={pending} value={password} onChange={event => setPassword(event.target.value)} className="mt-1 h-11 w-full rounded-md border border-ink/20 px-3 disabled:bg-paper" /></label>
+      {error && <p role="alert" className="rounded-md bg-coral/10 p-3 text-sm text-coral-deep">{t(error)}</p>}
+      <button disabled={pending} className="h-11 w-full rounded-md bg-ink font-semibold text-white disabled:opacity-50">{t(pending ? "Проверяем…" : "Войти")}</button>
+    </form>
+    <div className="mt-5 flex flex-wrap justify-between gap-3 text-sm text-steel"><Link className="underline" href="/obuchenie">{t("Обучение")}</Link><Link className="underline" href="/admin/login">{t("Кабинет управления")}</Link></div>
+  </section></main>;
+}

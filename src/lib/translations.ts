@@ -1,6 +1,10 @@
 export type Language = "ru" | "en";
 
 const english: Record<string, string> = {
+  "Вход в симулятор": "Sign in to the simulator",
+  "Введите логин и пароль. Баланс и сделки сохраняются в базе.": "Enter your username and password. Your balance and trades are saved to the database.",
+  "Введите логин и пароль длиной до 72 байт.": "Enter a username and a password of up to 72 bytes.",
+  "Требуется вход в систему.": "Please sign in.",
   "Обучение": "Learning",
   "Назад к симулятору": "Back to simulator",
   "Лекции и тесты для осознанных торговых решений.": "Lessons and quizzes for informed trading decisions.",

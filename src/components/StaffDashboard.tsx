@@ -28,7 +28,7 @@ export function StaffDashboard({ staff }: { staff: StaffUser }) {
   }, []);
   useEffect(() => { void load(); }, [load]);
   return <main className="mx-auto min-h-screen max-w-7xl px-4 py-6 sm:px-6">
-    <header className="panel mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg p-5"><div><h1 className="text-2xl font-black">{t("Кабинет управления")}</h1><p className="mt-1 text-sm text-ink/75">{staff.username} · {t(staff.role === "admin" ? "Администратор" : "Модератор")}</p></div><div className="flex flex-wrap items-center gap-3"><LanguageToggle /><Link className="text-sm text-steel underline" href="/obuchenie">{t("Обучение")}</Link><LogoutButton /></div></header>
+    <header className="panel mb-5 flex flex-wrap items-center justify-between gap-4 rounded-lg p-5"><div><h1 className="text-2xl font-black">{t("Кабинет управления")}</h1><p className="mt-1 text-sm text-ink/75">{staff.username} · {t(staff.role === "admin" ? "Администратор" : "Модератор")}</p></div><div className="flex flex-wrap items-center gap-3"><LanguageToggle /><Link className="text-sm text-steel underline" href="/obuchenie">{t("Обучение")}</Link><LogoutButton mode="staff" /></div></header>
     {error && <p role="alert" className="mb-4 text-coral-deep">{t(error)}</p>}
     {staff.role === "admin" && <ModeratorManagement currentId={staff.id} />}
     {editing ? <LessonEditor key={editing === "new" ? "new" : `${editing.id}:${editing.version}`} lesson={editing === "new" ? undefined : editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />

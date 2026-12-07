@@ -1,6 +1,6 @@
 # HTTP API
 
-Справочник 12 HTTP-методов в 7 Route Handlers. Все торговые суммы вычисляет Postgres.
+Справочник торговых, учебных и служебных HTTP API. Все торговые суммы вычисляет Postgres.
 
 ## Оглавление
 
@@ -12,26 +12,29 @@
 
 ## Доступ и ошибки
 
-Демо-маршруты публичны. Управление пользователями требует сессию главного администратора. Ошибка — объект `{"error":"…"}`. 400 означает валидацию, 403 — отсутствие административного доступа, 409 — конфликт состояния/цены/капитала, 500 — серверную ошибку, 503 — отсутствующее окружение Supabase. Текущие обработчики: [src/app/api](../src/app/api).
+Торговые маршруты требуют пользовательскую сессию: без неё 401. Управление пользователями требует сессию главного администратора. Ошибка — объект `{"error":"…"}`. 400 означает валидацию, 401 — отсутствие сессии, 403 — недостаточно прав, 409 — конфликт состояния/цены/капитала, 500 — серверную ошибку, 503 — отсутствующее окружение Supabase. Текущие обработчики: [src/app/api](../src/app/api).
 
 ## Маршруты
 
 | Метод | Путь | Вход | Успех |
 |---|---|---|---|
+| POST | `/api/auth/login` | username, password; обязательны | 200 user + httpOnly-cookie |
+| POST | `/api/auth/logout` | Cookie; проверка Origin | 200; обе сессии отозваны |
+| GET | `/api/auth/me` | Пользовательская cookie | 200 user и balance |
 | GET | `/api/market/live` | Query: scenario_id, необязательный session_id | 200 live-состояние |
 | POST | `/api/market/live` | scenario_id, session_id, action: pause/resume/speed; для speed candle_ticks: 1/3/5/15 | 200 live-состояние |
 | GET | `/api/trades` | Query как у live; scenario_id обязателен | 200 тот же live-ответ |
 | POST | `/api/trades` | scenario_id, session_id, side: buy/sell, quantity, stop_loss или null, expected_price | 201 live-состояние + trade |
 | POST | `/api/trades/:id/close` | scenario_id, session_id | 200 live-состояние + trade |
 | POST | `/api/simulations/restart` | scenario_id, session_id | 200 новый сеанс; старые позиции закрыты |
-| POST | `/api/demo/reset` | Заголовок сессия администратора | 200 `{ok:true,balance}` |
+| POST | `/api/demo/reset` | Служебная сессия главного администратора | 200 `{ok:true,balance}` |
 | GET | `/api/demo/reset` | Authorization: Bearer CRON_SECRET | 200 `{ok:true,balance}` |
 | GET | `/api/users` | сессия администратора | 200 `{users:[…]}` |
 | POST | `/api/users` | сессия администратора; username, password, role, balance | 201 `{user:…}` |
 | PATCH | `/api/users/:id` | сессия администратора; необязательные username, password, role, balance | 200 `{user:…}` |
 | DELETE | `/api/users/:id` | сессия администратора | 200 `{ok:true}` |
 
-`/api/auth/*`, `/api/market/candles`, `/api/simulations/advance` отсутствуют. Пользователь и актив из запроса не принимаются: демо-имя берётся из окружения, актив — из конфигурации сценария. Ценовые пути и seed в JSON запроса не принимаются.
+`/api/market/candles` и `/api/simulations/advance` отсутствуют. Пользователь выбирается по сессии в БД; клиентские username/user_id не определяют торговый счёт.
 
 ## Live-ответ
 

@@ -1,10 +1,10 @@
-import { getStaff, isSameOrigin } from "@/lib/server/staff-auth";
 import { NextRequest, NextResponse } from "next/server";
-import { errorResponse, forbidden, getDemoUser } from "@/lib/server/auth";
+import { accountAdminGuard, errorResponse, getDemoUser } from "@/lib/server/auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if ((await getStaff())?.role !== "admin" || (request.method !== "GET" && !isSameOrigin(request))) return forbidden();
+  const denied = await accountAdminGuard(request);
+  if (denied) return denied;
   try {
     const demoUser = await getDemoUser();
     const { id } = await context.params;
@@ -48,7 +48,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
-  if ((await getStaff())?.role !== "admin" || (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin)) return forbidden();
+  const denied = await accountAdminGuard(request);
+  if (denied) return denied;
   try {
     const demoUser = await getDemoUser();
     const { id } = await context.params;
