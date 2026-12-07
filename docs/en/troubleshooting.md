@@ -1,4 +1,4 @@
-﻿# Diagnostics
+# Diagnostics
 
 | Symptom | Cause | Solution |
 |---|---|---|
@@ -9,5 +9,5 @@
 | Empty chart | No session data | Click "Restart" to create new session |
 | Slow `GET /api/trades` | 3 round-trips to DB | Use `get_live_state` RPC (one round-trip) |
 
-[Р СѓСЃСЃРєРёР№](../troubleshooting.md) вЂ” РїРµСЂРµРєР»СЋС‡РёС‚СЊСЃСЏ РЅР° СЂСѓСЃСЃРєРёР№
+[Русский](../ru/troubleshooting.md) — переключиться на русский
 

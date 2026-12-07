@@ -47,7 +47,7 @@ TradeMind Education — учебный тренажёр для отработк�
 ### Language / Язык
 
 - [English](docs/en/README.md)
-- [Русский](docs/README.md)
+- [Русский](docs/ru/README.md)
 
 Проверка кода: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`.
 

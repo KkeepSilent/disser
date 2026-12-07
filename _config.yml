@@ -1,0 +1,49 @@
+title: TradeMind Education
+description: Документация учебного торгового симулятора / Trading simulator documentation
+url: https://kkeepsilent.github.io
+baseurl: /disser
+lang: ru
+theme: jekyll-theme-primer
+
+plugins:
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+
+relative_links:
+  enabled: true
+
+readme_index:
+  enabled: false
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+  - scope:
+      path: docs/en
+    values:
+      lang: en
+
+# Pages publishes documentation; the Next.js application is deployed separately.
+exclude:
+  - node_modules
+  - .next
+  - .local
+  - src
+  - public
+  - scripts
+  - supabase
+  - supabase-schema.sql
+  - TZ-*.md
+  - package.json
+  - pnpm-lock.yaml
+  - pnpm-workspace.yaml
+  - next-env.d.ts
+  - next.config.ts
+  - postcss.config.js
+  - tailwind.config.ts
+  - tsconfig.json
+  - tsconfig.tsbuildinfo
+  - eslint.config.mjs
+  - vercel.json

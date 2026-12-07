@@ -1,94 +1,94 @@
-﻿# РђСЂС…РёС‚РµРєС‚СѓСЂР°
+# Архитектура
 
-Next.js App Router РѕР±СЉРµРґРёРЅСЏРµС‚ UI Рё СЃРµСЂРІРµСЂРЅС‹Рµ API. РЎРѕСЃС‚РѕСЏРЅРёРµ СЂС‹РЅРєР° Рё РґРµРЅРµРі РЅР°С…РѕРґРёС‚СЃСЏ РІ Supabase.
+Next.js App Router объединяет UI и серверные API. Состояние рынка и денег находится в Supabase.
 
-## РћРіР»Р°РІР»РµРЅРёРµ
+## Оглавление
 
-- [РЎР»РѕРё](#СЃР»РѕРё)
-- [РћС‚РєСЂС‹С‚РёРµ СЃРґРµР»РєРё](#РѕС‚РєСЂС‹С‚РёРµ-СЃРґРµР»РєРё)
-- [РћРїСЂРѕСЃ](#РѕРїСЂРѕСЃ)
-- [Р¤Р°Р№Р»С‹](#С„Р°Р№Р»С‹)
-- [РР·РІРµСЃС‚РЅС‹Рµ РѕРіСЂР°РЅРёС‡РµРЅРёСЏ](#РёР·РІРµСЃС‚РЅС‹Рµ-РѕРіСЂР°РЅРёС‡РµРЅРёСЏ)
+- [Слои](#слои)
+- [Открытие сделки](#открытие-сделки)
+- [Опрос](#опрос)
+- [Файлы](#файлы)
+- [Известные ограничения](#известные-ограничения)
 
-## РЎР»РѕРё
+## Слои
 
 ```mermaid
 flowchart LR
     Browser["React: Simulator, TradeApp"] --> API["Next.js Route Handlers"]
-    API --> Generator["Node crypto: СЃР»СѓС‡Р°Р№РЅС‹Р№ РїСѓС‚СЊ"]
-    API --> DB["Supabase: РѕРґРёРЅ live RPC"]
+    API --> Generator["Node crypto: случайный путь"]
+    API --> DB["Supabase: один live RPC"]
     Generator --> DB
-    DB --> Projection["РўРѕР»СЊРєРѕ РїСЂРѕС€Р»РѕРµ, С†РµРЅР°, Р±Р°Р»Р°РЅСЃ, Р¶СѓСЂРЅР°Р»"]
+    DB --> Projection["Только прошлое, цена, баланс, журнал"]
     Projection --> Browser
 ```
 
-РЎРµСЂРІРµСЂРЅС‹Рµ РјРѕРґСѓР»Рё РїРѕРјРµС‡РµРЅС‹ `server-only`. Р‘СЂР°СѓР·РµСЂ РЅРµ РѕР±СЂР°С‰Р°РµС‚СЃСЏ Рє С‚Р°Р±Р»РёС†Р°Рј Supabase РЅР°РїСЂСЏРјСѓСЋ. Р“Р»Р°РІРЅР°СЏ РїСЂРѕРІРµСЂСЏРµС‚ РїРѕР»СЊР·РѕРІР°С‚РµР»СЊСЃРєСѓСЋ СЃРµСЃСЃРёСЋ Рё Р±РµР· РЅРµС‘ РїРµСЂРµРЅР°РїСЂР°РІР»СЏРµС‚ РЅР° /login. РџСЂРёРІРёР»РµРіРёСЂРѕРІР°РЅРЅС‹Р№ РєР»СЋС‡ РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ С‚РѕР»СЊРєРѕ РЅР° СЃРµСЂРІРµСЂРµ.
+Серверные модули помечены `server-only`. Браузер не обращается к таблицам Supabase напрямую. Главная проверяет пользовательскую сессию и без неё перенаправляет на /login. Привилегированный ключ используется только на сервере.
 
-## РћС‚РєСЂС‹С‚РёРµ СЃРґРµР»РєРё
+## Открытие сделки
 
 ```mermaid
 sequenceDiagram
-    participant B as Р‘СЂР°СѓР·РµСЂ
+    participant B as Браузер
     participant N as Next.js
     participant D as Postgres
     B->>N: POST /api/trades, expected_price
-    N->>D: get_authenticated_live_state, action buy РёР»Рё sell
-    D->>D: FOR UPDATE РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ Рё СЃРµСЃСЃРёРё
-    D->>D: РџСЂРѕРїСѓС‰РµРЅРЅС‹Рµ С‚РёРєРё Рё СЃС‚РѕРїС‹
-    D->>D: РџСЂРѕРІРµСЂРєР° С†РµРЅС‹, СЂР°Р·РјРµСЂР° Рё РєР°РїРёС‚Р°Р»Р°
-    D->>D: РЎРґРµР»РєР° Рё Р±Р°Р»Р°РЅСЃ РѕРґРЅРѕР№ С‚СЂР°РЅР·Р°РєС†РёРµР№
-    D-->>N: Р‘РµР·РѕРїР°СЃРЅР°СЏ РїСЂРѕРµРєС†РёСЏ live
-    N-->>B: 201 РёР»Рё РѕС€РёР±РєР°
+    N->>D: get_authenticated_live_state, action buy или sell
+    D->>D: FOR UPDATE пользователя и сессии
+    D->>D: Пропущенные тики и стопы
+    D->>D: Проверка цены, размера и капитала
+    D->>D: Сделка и баланс одной транзакцией
+    D-->>N: Безопасная проекция live
+    N-->>B: 201 или ошибка
 ```
 
-## РћРїСЂРѕСЃ
+## Опрос
 
-Р Р°Р· РІ СЃРµРєСѓРЅРґСѓ РѕРґРёРЅ GET РІС‹Р·С‹РІР°РµС‚ РѕРґРёРЅ RPC: РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ, С‚РµРєСѓС‰СѓСЋ СЃРµСЃСЃРёСЋ, С‡Р°СЃС‹, РѕР±СЂР°Р±РѕС‚РєСѓ СЃС‚РѕРїРѕРІ, OHLCV Рё Р±Р°Р»Р°РЅСЃ СЃРµСЂРІРµСЂ С‡РёС‚Р°РµС‚ РІРЅСѓС‚СЂРё Postgres. РќР°С‡Р°Р»СЊРЅР°СЏ РёРЅРёС†РёР°Р»РёР·Р°С†РёСЏ С‚Р°РєР¶Рµ РІС‹РїРѕР»РЅСЏРµС‚СЃСЏ СЌС‚РёРј РІС‹Р·РѕРІРѕРј. РџСЂРё Р·Р°РїСЂРѕСЃРµ СЃ session_id РЅРѕРІС‹Р№ РїСѓС‚СЊ РЅРµ РіРµРЅРµСЂРёСЂСѓРµС‚СЃСЏ. Р•СЃР»Рё СЃР±СЂРѕСЃ СѓРґР°Р»РёР» Р°РєС‚РёРІРЅС‹Р№ С†РёРєР», СЃР»РµРґСѓСЋС‰РёР№ РѕРїСЂРѕСЃ РїРѕРІС‚РѕСЂСЏРµС‚ РёРЅРёС†РёР°Р»РёР·Р°С†РёСЋ.
+Раз в секунду один GET вызывает один RPC: пользователя, текущую сессию, часы, обработку стопов, OHLCV и баланс сервер читает внутри Postgres. Начальная инициализация также выполняется этим вызовом. При запросе с session_id новый путь не генерируется. Если сброс удалил активный цикл, следующий опрос повторяет инициализацию.
 
-РљР»РёРµРЅС‚ РѕРіСЂР°РЅРёС‡РёРІР°РµС‚ Р·Р°РїСЂРѕСЃС‹ РѕРґРЅРёРј РІС‹РїРѕР»РЅСЏСЋС‰РёРјСЃСЏ РѕРїСЂРѕСЃРѕРј, РѕС‚РјРµРЅСЏРµС‚ Р·Р°РїСЂРѕСЃ РїСЂРё СЃРјРµРЅРµ СЃС†РµРЅР°СЂРёСЏ Рё РїРµСЂРµРґ РёР·РјРµРЅРµРЅРёРµРј СЃРѕСЃС‚РѕСЏРЅРёСЏ, РѕС‡РёС‰Р°РµС‚ interval РЅР° СЂР°Р·РјРѕРЅС‚РёСЂРѕРІР°РЅРёРё. РћС‚РІРµС‚С‹ СѓРїРѕСЂСЏРґРѕС‡РµРЅС‹ РїРѕ СЃРµСЂРІРµСЂРЅРѕРјСѓ snapshot_at; СЃС‚Р°СЂС‹Р№ РѕС‚РІРµС‚ РЅРµ Р·Р°РјРµРЅСЏРµС‚ СЃРІРµР¶РёР№. РџСЂРё РІРѕР·РІСЂР°С‰РµРЅРёРё РІРєР»Р°РґРєРё РІС‹РїРѕР»РЅСЏРµС‚СЃСЏ РґРѕРїРѕР»РЅРёС‚РµР»СЊРЅР°СЏ РїРѕРїС‹С‚РєР° РѕРїСЂРѕСЃР°.
+Клиент ограничивает запросы одним выполняющимся опросом, отменяет запрос при смене сценария и перед изменением состояния, очищает interval на размонтировании. Ответы упорядочены по серверному snapshot_at; старый ответ не заменяет свежий. При возвращении вкладки выполняется дополнительная попытка опроса.
 
-## Р¤Р°Р№Р»С‹
+## Файлы
 
-| Р¤Р°Р№Р» | РћС‚РІРµС‚СЃС‚РІРµРЅРЅРѕСЃС‚СЊ |
+| Файл | Ответственность |
 |---|---|
-| [src/app/api/demo/reset/route.ts](../../src/app/api/demo/reset/route.ts) | Route Handler; РєРѕРЅС‚СЂР°РєС‚ РІ [API](api.md) |
-| [src/app/api/market/live/route.ts](../../src/app/api/market/live/route.ts) | Route Handler; РєРѕРЅС‚СЂР°РєС‚ РІ [API](api.md) |
-| [src/app/api/simulations/restart/route.ts](../../src/app/api/simulations/restart/route.ts) | Route Handler; РєРѕРЅС‚СЂР°РєС‚ РІ [API](api.md) |
-| [src/app/api/trades/route.ts](../../src/app/api/trades/route.ts) | Route Handler; РєРѕРЅС‚СЂР°РєС‚ РІ [API](api.md) |
-| [src/app/api/trades/[id]/close/route.ts](../../src/app/api/trades/%5Bid%5D/close/route.ts) | Route Handler; РєРѕРЅС‚СЂР°РєС‚ РІ [API](api.md) |
-| [src/app/api/users/route.ts](../../src/app/api/users/route.ts) | Route Handler; РєРѕРЅС‚СЂР°РєС‚ РІ [API](api.md) |
-| [src/app/api/users/[id]/route.ts](../../src/app/api/users/%5Bid%5D/route.ts) | Route Handler; РєРѕРЅС‚СЂР°РєС‚ РІ [API](api.md) |
-| [src/app/error.tsx](../../src/app/error.tsx) | Р“СЂР°РЅРёС†Р° РѕС€РёР±РєРё Рё РїРѕРІС‚РѕСЂРЅР°СЏ РїРѕРїС‹С‚РєР° |
-| [src/app/globals.css](../../src/app/globals.css) | Р“Р»РѕР±Р°Р»СЊРЅС‹Рµ СЃС‚РёР»Рё Рё Tailwind |
-| [src/app/icon.svg](../../src/app/icon.svg) | РРєРѕРЅРєР° СЃР°Р№С‚Р° |
-| [src/app/layout.tsx](../../src/app/layout.tsx) | РљРѕСЂРЅРµРІР°СЏ СЂР°Р·РјРµС‚РєР°, СЏР·С‹Рє Рё metadata |
-| [src/app/not-found.tsx](../../src/app/not-found.tsx) | РЎС‚СЂР°РЅРёС†Р° 404 |
-| [src/app/page.tsx](../../src/app/page.tsx) | Р“Р»Р°РІРЅР°СЏ: РґРµРјРѕ-РїРѕР»СЊР·РѕРІР°С‚РµР»СЊ Рё TradeApp |
-| [src/app/robots.ts](../../src/app/robots.ts) | РџСЂР°РІРёР»Р° РёРЅРґРµРєСЃР°С†РёРё |
-| [src/components/LessonList.tsx](../../src/components/LessonList.tsx) | РљР°СЂС‚РѕС‡РєРё СѓС‡РµР±РЅРѕРіРѕ РјР°СЂС€СЂСѓС‚Р° |
-| [src/components/MentorPanel.tsx](../../src/components/MentorPanel.tsx) | РћР±СЂР°С‚РЅР°СЏ СЃРІСЏР·СЊ Рё РґРѕСЃС‚СѓРїРЅР°СЏ С€РєР°Р»Р° СЂРёСЃРєР° |
-| [src/components/Simulator.tsx](../../src/components/Simulator.tsx) | РћРїСЂРѕСЃ, СЃРІРµС‡РЅРѕР№ РіСЂР°С„РёРє, СЃРґРµР»РєРё Рё Р¶СѓСЂРЅР°Р» |
-| [src/components/TradeApp.tsx](../../src/components/TradeApp.tsx) | РћР±РѕР»РѕС‡РєР°, Р±Р°Р»Р°РЅСЃ, РЅР°РєРѕРїР»РµРЅРёРµ С„РёРґР±РµРєР°, РґРµРјРѕ-СЃР±СЂРѕСЃ |
-| [src/data/lessons.ts](../../src/data/lessons.ts) | Р§РµС‚С‹СЂРµ СѓС‡РµР±РЅС‹С… РјРѕРґСѓР»СЏ |
-| [src/data/scenarios.ts](../../src/data/scenarios.ts) | Р’РµСЂРѕСЏС‚РЅРѕСЃС‚РЅС‹Рµ РїР°СЂР°РјРµС‚СЂС‹ С‚СЂС‘С… СЂС‹РЅРєРѕРІ |
-| [src/lib/format-money.ts](../../src/lib/format-money.ts) | РЎРѕРІРјРµСЃС‚РёРјС‹Р№ СЂРµСЌРєСЃРїРѕСЂС‚ С„РѕСЂРјР°С‚С‚РµСЂР° |
-| [src/lib/format.ts](../../src/lib/format.ts) | Р”РµРЅСЊРіРё, РїСЂРѕС†РµРЅС‚С‹ Рё Р·РЅР°РєРѕРІС‹Р№ P&L |
-| [src/lib/mentor.ts](../../src/lib/mentor.ts) | РџСЂР°РІРёР»Р° СѓС‡РµР±РЅРѕРіРѕ СЂРёСЃРєР° |
-| [src/lib/server/auth.ts](../../src/lib/server/auth.ts) | РЎРѕР·РґР°РЅРёРµ РґРµРјРѕ, РїСЂРѕРІРµСЂРєР° admin/cron РєР»СЋС‡РµР№, API-РѕС€РёР±РєРё |
-| [src/lib/server/live-market.ts](../../src/lib/server/live-market.ts) | Р’Р°Р»РёРґР°С†РёСЏ API Рё РµРґРёРЅСЃС‚РІРµРЅРЅС‹Р№ live RPC |
-| [src/lib/server/market-data.ts](../../src/lib/server/market-data.ts) | Р Р°Р·Р±РѕСЂ РёСЃС‚РѕСЂРёС‡РµСЃРєРѕРіРѕ СЃРЅРёРјРєР°; РЅРµ РёСЃС‚РѕС‡РЅРёРє live |
-| [src/lib/server/price-path.ts](../../src/lib/server/price-path.ts) | РљСЂРёРїС‚РѕРіСЂР°С„РёС‡РµСЃРєРёР№ РіРµРЅРµСЂР°С‚РѕСЂ РїСѓС‚Рё Рё РѕР±СЉС‘РјР° |
-| [src/lib/server/supabase-admin.ts](../../src/lib/server/supabase-admin.ts) | РЎРµСЂРІРµСЂРЅС‹Р№ РєР»РёРµРЅС‚ Supabase |
-| [src/lib/types.ts](../../src/lib/types.ts) | РћР±С‰РёРµ РјРѕРґРµР»Рё |
-| [src/components/LanguageProvider.tsx](../../src/components/LanguageProvider.tsx) | РЇР·С‹Рє RU/EN, Р»РѕРєР°Р»СЊРЅР°СЏ РЅР°СЃС‚СЂРѕР№РєР° Рё С„РѕСЂРјР°С‚ С‡РёСЃРµР» |
-| [src/lib/translations.ts](../../src/lib/translations.ts) | РЎР»РѕРІР°СЂСЊ РёРЅС‚РµСЂС„РµР№СЃР° Рё СЃРѕРѕР±С‰РµРЅРёР№ РЅР°СЃС‚Р°РІРЅРёРєР° |
-| [src/data/lesson-materials.ts](../../src/data/lesson-materials.ts) | Р§РµС‚С‹СЂРµ Р»РµРєС†РёРё РЅР° РґРІСѓС… СЏР·С‹РєР°С…, РїСЂРёРјРµСЂС‹ Рё СѓРїСЂР°Р¶РЅРµРЅРёСЏ |
+| [src/app/api/demo/reset/route.ts](https://github.com/KkeepSilent/disser/blob/main/src/app/api/demo/reset/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/market/live/route.ts](https://github.com/KkeepSilent/disser/blob/main/src/app/api/market/live/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/simulations/restart/route.ts](https://github.com/KkeepSilent/disser/blob/main/src/app/api/simulations/restart/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/trades/route.ts](https://github.com/KkeepSilent/disser/blob/main/src/app/api/trades/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/trades/[id]/close/route.ts](../../src/app/api/trades/%5Bid%5D/close/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/users/route.ts](https://github.com/KkeepSilent/disser/blob/main/src/app/api/users/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/api/users/[id]/route.ts](../../src/app/api/users/%5Bid%5D/route.ts) | Route Handler; контракт в [API](api.md) |
+| [src/app/error.tsx](https://github.com/KkeepSilent/disser/blob/main/src/app/error.tsx) | Граница ошибки и повторная попытка |
+| [src/app/globals.css](https://github.com/KkeepSilent/disser/blob/main/src/app/globals.css) | Глобальные стили и Tailwind |
+| [src/app/icon.svg](https://github.com/KkeepSilent/disser/blob/main/src/app/icon.svg) | Иконка сайта |
+| [src/app/layout.tsx](https://github.com/KkeepSilent/disser/blob/main/src/app/layout.tsx) | Корневая разметка, язык и metadata |
+| [src/app/not-found.tsx](https://github.com/KkeepSilent/disser/blob/main/src/app/not-found.tsx) | Страница 404 |
+| [src/app/page.tsx](https://github.com/KkeepSilent/disser/blob/main/src/app/page.tsx) | Главная: демо-пользователь и TradeApp |
+| [src/app/robots.ts](https://github.com/KkeepSilent/disser/blob/main/src/app/robots.ts) | Правила индексации |
+| [src/components/LessonList.tsx](https://github.com/KkeepSilent/disser/blob/main/src/components/LessonList.tsx) | Карточки учебного маршрута |
+| [src/components/MentorPanel.tsx](https://github.com/KkeepSilent/disser/blob/main/src/components/MentorPanel.tsx) | Обратная связь и доступная шкала риска |
+| [src/components/Simulator.tsx](https://github.com/KkeepSilent/disser/blob/main/src/components/Simulator.tsx) | Опрос, свечной график, сделки и журнал |
+| [src/components/TradeApp.tsx](https://github.com/KkeepSilent/disser/blob/main/src/components/TradeApp.tsx) | Оболочка, баланс, накопление фидбека, демо-сброс |
+| [src/data/lessons.ts](https://github.com/KkeepSilent/disser/blob/main/src/data/lessons.ts) | Четыре учебных модуля |
+| [src/data/scenarios.ts](https://github.com/KkeepSilent/disser/blob/main/src/data/scenarios.ts) | Вероятностные параметры трёх рынков |
+| [src/lib/format-money.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/format-money.ts) | Совместимый реэкспорт форматтера |
+| [src/lib/format.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/format.ts) | Деньги, проценты и знаковый P&L |
+| [src/lib/mentor.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/mentor.ts) | Правила учебного риска |
+| [src/lib/server/auth.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/server/auth.ts) | Создание демо, проверка admin/cron ключей, API-ошибки |
+| [src/lib/server/live-market.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/server/live-market.ts) | Валидация API и единственный live RPC |
+| [src/lib/server/market-data.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/server/market-data.ts) | Разбор исторического снимка; не источник live |
+| [src/lib/server/price-path.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/server/price-path.ts) | Криптографический генератор пути и объёма |
+| [src/lib/server/supabase-admin.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/server/supabase-admin.ts) | Серверный клиент Supabase |
+| [src/lib/types.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/types.ts) | Общие модели |
+| [src/components/LanguageProvider.tsx](https://github.com/KkeepSilent/disser/blob/main/src/components/LanguageProvider.tsx) | Язык RU/EN, локальная настройка и формат чисел |
+| [src/lib/translations.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/translations.ts) | Словарь интерфейса и сообщений наставника |
+| [src/data/lesson-materials.ts](https://github.com/KkeepSilent/disser/blob/main/src/data/lesson-materials.ts) | Четыре лекции на двух языках, примеры и упражнения |
 
-## РЈРїСЂР°РІР»РµРЅРёРµ РѕР±СѓС‡РµРЅРёРµРј
+## Управление обучением
 
-РќРѕРІС‹Рµ СЃС‚СЂР°РЅРёС†С‹ `/obuchenie`, `/admin`, `/admin/login` РёСЃРїРѕР»СЊР·СѓСЋС‚ РѕС‚РґРµР»СЊРЅС‹Рµ API `/api/lessons*` Рё `/api/staff/*`. РџР°СЂРѕР»Рё Рё СЃРµСЃСЃРёРё СЃРѕС‚СЂСѓРґРЅРёРєРѕРІ РѕС‚РґРµР»РµРЅС‹ РѕС‚ РґРµРјРѕ-СЃС‡С‘С‚Р°. РњР°С‚РµСЂРёР°Р»С‹, РІРѕРїСЂРѕСЃС‹ Рё РїСЂРѕРіСЂРµСЃСЃ РЅР°С…РѕРґСЏС‚СЃСЏ РІ Supabase. РљРѕРЅС‚СЂР°РєС‚С‹ Рё С„Р°Р№Р»С‹ вЂ” [СѓРїСЂР°РІР»РµРЅРёРµ РѕР±СѓС‡РµРЅРёРµРј](learning-management.md).
+Новые страницы `/obuchenie`, `/admin`, `/admin/login` используют отдельные API `/api/lessons*` и `/api/staff/*`. Пароли и сессии сотрудников отделены от демо-счёта. Материалы, вопросы и прогресс находятся в Supabase. Контракты и файлы — [управление обучением](learning-management.md).
 
-## РР·РІРµСЃС‚РЅС‹Рµ РѕРіСЂР°РЅРёС‡РµРЅРёСЏ
+## Известные ограничения
 
-S13/S12.11: РѕРґРёРЅ active-С†РёРєР» РЅР° СЃС†РµРЅР°СЂРёР№ РґР»СЏ РєР°Р¶РґРѕРіРѕ Р°РєРєР°СѓРЅС‚Р°; РІРєР»Р°РґРєРё РѕРґРЅРѕРіРѕ Р°РєРєР°СѓРЅС‚Р° РёСЃРїРѕР»СЊР·СѓСЋС‚ РѕР±С‰РёР№ СЂС‹РЅРѕРє. S12.9: РЅРµС‚ РїРѕСЃС‚РѕСЏРЅРЅРѕРіРѕ С„РѕРЅРѕРІРѕРіРѕ СЃРµСЂРІРёСЃР°; catch-up РІС‹РїРѕР»РЅСЏРµС‚СЃСЏ РїСЂРё Р·Р°РїСЂРѕСЃРµ. [Р Р°Р·РІС‘СЂС‚С‹РІР°РЅРёРµ](deployment.md).
+S13/S12.11: один active-цикл на сценарий для каждого аккаунта; вкладки одного аккаунта используют общий рынок. S12.9: нет постоянного фонового сервиса; catch-up выполняется при запросе. [Развёртывание](deployment.md).
 
