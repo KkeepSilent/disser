@@ -37,7 +37,7 @@ const english: Record<string, string> = {
   "Сделка открыта без заранее заданного стоп-лосса. Для обучения это хороший момент: перед входом нужно понимать, где идея сделки станет неверной.": "This trade has no predefined stop-loss. Before entering, identify the price at which your trade idea would no longer hold.",
   "Риск на сделку выше 3% виртуального капитала. На раннем этапе полезнее тренировать дисциплину с риском около 1-2%.": "This trade risks more than 3% of the virtual account. The exercise uses a smaller risk budget to practise discipline.",
   "За короткое время открыто несколько сделок. Перед следующей сделкой сформулируй причину входа и максимальный убыток.": "Several trades were opened in a short time. State your entry reason and maximum planned loss before the next trade.",
-  "Размер позиции занимает заметную часть учебного депозита. Проверь, соответствует ли позиция твоему плану риска.": "This position uses a substantial share of the virtual balance. Check whether its size matches your risk plan.",
+  "Позиция занимает не меньше четверти капитала. Уменьшите размер — проверьте, соответствует ли он вашему плану риска.": "This position uses at least a quarter of the account balance. Reduce its size and check whether it fits your risk plan.",
   "Есть контроль размера позиции и риска. Следующий шаг: после выхода из сделки сравнить результат с первоначальным планом.": "Position size and risk are controlled. After closing, compare the outcome with your original plan.",
   "Симулятор без платных API": "Practice trading simulator",
   "Растущий рынок": "Rising market", "Ложный пробой": "False breakout", "Паническая распродажа": "Panic sell-off",

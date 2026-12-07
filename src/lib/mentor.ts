@@ -1,6 +1,6 @@
 import type { MentorFeedback, Trade } from "./types";
 
-export function analyzeTrade(trade: Trade, previousTrades: Trade[], startingBalance: number): MentorFeedback[] {
+export function analyzeTrade(trade: Trade, previousTrades: Trade[], balance: number): MentorFeedback[] {
   const feedback: MentorFeedback[] = [];
 
   if (!trade.stopLoss) {
@@ -36,11 +36,11 @@ export function analyzeTrade(trade: Trade, previousTrades: Trade[], startingBala
     });
   }
 
-  if (startingBalance > 0 && trade.quantity * trade.entryPrice > startingBalance * 0.25) {
+  if (balance > 0 && trade.quantity * trade.entryPrice >= balance * 0.25) {
     feedback.push({
       title: "Крупная позиция",
       message:
-        "Размер позиции занимает заметную часть учебного депозита. Проверь, соответствует ли позиция твоему плану риска.",
+        "Позиция занимает не меньше четверти капитала. Уменьшите размер — проверьте, соответствует ли он вашему плану риска.",
       riskScore: 20
     });
   }

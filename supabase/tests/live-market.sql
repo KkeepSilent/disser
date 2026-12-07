@@ -52,6 +52,20 @@ begin
   exception when serialization_failure then null;
   end;
   if has_function_privilege('anon','public.get_live_state(text,text,jsonb,jsonb,numeric,text,uuid,integer,text,numeric,numeric,numeric,uuid)','execute') then raise exception 'anon RPC access'; end if;
+  state := public.get_live_state(name,'uptrend-basics',prices,volumes,p_action=>'restart',p_session_id=>sid);
+  sid := (state->>'session_id')::uuid;
+  state := public.get_live_state(name,'uptrend-basics',p_action=>'buy',p_session_id=>sid,p_asset=>'BTC',p_quantity=>1,p_expected_price=>100);
+  t := (state->'trade'->>'id')::uuid;
+  perform public.reset_demo_account(uid,25000);
+  if not exists(select 1 from public.trades where id=t and status='cancelled') then raise exception 'reset left an open trade'; end if;
+  begin
+    perform public.get_live_state(name,'uptrend-basics',p_session_id=>sid);
+    raise exception 'reset did not request initialization';
+  exception when no_data_found then null;
+  end;
+  state := public.get_live_state(name,'uptrend-basics',prices,volumes);
+  if (state->>'session_id')::uuid=sid or (state->>'balance')::numeric<>25000 then raise exception 'reset recovery failed'; end if;
+  if jsonb_array_length(state->'trades')<>0 or (state->>'current_tick')::integer<>0 then raise exception 'old state survived reset'; end if;
 end $$;
 rollback;
-select 'catch-up, stop fill, sell proceeds, stale-price guard, validation, restart, pause, speed, end, window and RPC permissions passed' as checks;
+select 'catch-up, stop fill, sell proceeds, stale-price guard, validation, restart, pause, speed, end, window, RPC permissions and reset recovery passed' as checks;

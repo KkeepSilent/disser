@@ -41,7 +41,7 @@
 | `corepack pnpm start --port 3000` | Запуск готовой сборки |
 | `corepack pnpm lint` | ESLint |
 | `corepack pnpm typecheck` | TypeScript без генерации файлов |
-| `node --test scripts/price-path.test.mjs` | Проверка случайного генератора |
+| `node --test scripts/*.test.mjs` | Проверка случайного генератора и правил наставника |
 
 ## Проверка
 

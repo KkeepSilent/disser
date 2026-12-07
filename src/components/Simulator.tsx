@@ -137,22 +137,32 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
       if (inFlight || mutation.current || disposed) return;
       inFlight = true;
       const controller = new AbortController();
+      let needsInitialization = false;
       pollController.current = controller;
       try {
         const params = new URLSearchParams({ scenario_id: scenarioId });
         if (session.current) params.set("session_id", session.current);
         const response = await fetch(`/api/market/live?${params}`, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
         const data = await response.json();
+        if (disposed || controller.signal.aborted) return;
         if (!response.ok) {
-          if (data.needs_initialization) session.current = "";
+          needsInitialization = data.needs_initialization === true;
           throw new Error(data.error ?? "Нет данных рынка.");
         }
         if (!disposed && !controller.signal.aborted && !mutation.current) applyState(data);
       } catch (requestError) {
         if (!disposed && !controller.signal.aborted) {
           setConnected(false);
-          setLoading(false);
-          setNetworkError(requestError instanceof Error ? requestError.message : "Нет данных рынка.");
+          const msg = requestError instanceof Error ? requestError.message : "Нет данных рынка.";
+          needsInitialization ||= msg.includes("Сеанс не найден") || msg.includes("Требуется новый путь");
+          if (needsInitialization) {
+            session.current = "";
+            lastSnapshot.current = 0;
+            setLive(null);
+            setHoveredCandle(null);
+          }
+          setLoading(needsInitialization);
+          setNetworkError(msg);
         }
       } finally {
         inFlight = false;
