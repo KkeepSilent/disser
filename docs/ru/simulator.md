@@ -18,7 +18,7 @@
 | Ложный пробой | SOL | 76 | 0 / 0.0012; случайный импульс и затухание | base 90 |
 | Паническая распродажа | ETH | 1900 | −0.00002 / 0.002 | base 45 |
 
-Это демонстрационные уровни, не обещание текущей биржевой цены. [Конфигурация](https://github.com/KkeepSilent/disser/blob/main/src/data/scenarios.ts). Все сценарии стартуют со свечой 15 с; длительность можно сменить на 1/3/5/15 с. Путь длится 1800 секунд рыночного времени, пауза продлевает стенное время сеанса.
+Это демонстрационные уровни, не обещание текущей биржевой цены. [Конфигурация](https://github.com/KkeepSilent/disser/blob/main/src/market.rs). Все сценарии стартуют со свечой 15 с; длительность можно сменить на 1/3/5/15 с. Путь длится 1800 секунд рыночного времени, пауза продлевает стенное время сеанса.
 
 | Урок | Время | Статус |
 |---|---|---|
@@ -27,7 +27,7 @@
 | Тренд и боковик | 12 мин | ready |
 | Дисциплина сделки | 9 мин | ready |
 
-Каждый модуль раскрывает лекцию: цель, три раздела объяснений, числовой пример, практику и вопрос с раскрываемым ответом. Материалы доступны на русском и английском; сохранения прохождения пока нет. [Данные](https://github.com/KkeepSilent/disser/blob/main/src/data/lessons.ts).
+Каждый модуль раскрывает лекцию: цель, три раздела объяснений, числовой пример, практику и вопрос с раскрываемым ответом. Материалы доступны на русском и английском; сохранения прохождения пока нет. [Данные](https://github.com/KkeepSilent/disser/blob/main/supabase/seed-learning.sql).
 
 ## Сделки и деньги
 
@@ -67,7 +67,7 @@ $$PnL_{long}=(X-E)q,\qquad PnL_{short}=(E-X)q$$
 | Номинал не меньше 25% balance до сделки | Крупная позиция | 20 |
 | Ни одно условие не сработало | Сделка выглядит дисциплинированно | 5 |
 
-Без стопа риск = номинал / balance × 100%; со стопом — расстояние от входа до стопа × q / balance × 100%. Правила в [mentor.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/mentor.ts). Последние 12 карточек накапливаются в React, шкала ограничена 0…100 и имеет progressbar-атрибуты.
+Без стопа риск = номинал / balance × 100%; со стопом — расстояние от входа до стопа × q / balance × 100%. Правила в [mentor.rs](https://github.com/KkeepSilent/disser/blob/main/src/mentor.rs). Последние 12 карточек накапливаются в React, шкала ограничена 0…100 и имеет progressbar-атрибуты.
 
 ## Типы
 
@@ -79,9 +79,9 @@ $$PnL_{long}=(X-E)q,\qquad PnL_{short}=(E-X)q$$
 | Trade | Модель наставника: id, side, asset, entryPrice, quantity, stopLoss, riskPercent, createdAt |
 | MentorFeedback | title, message, riskScore |
 | Lesson | slug, title, description, duration, ready/locked/done |
-| StoredTrade / LiveState | Клиентские модели записанной сделки и безопасного ответа live в Simulator.tsx |
+| StoredTrade / LiveState | JSON-ответ live; разбирается в [pages.rs](https://github.com/KkeepSilent/disser/blob/main/src/pages.rs) |
 
-Общие определения — [types.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/types.ts).
+Общие определения — [chart.rs](https://github.com/KkeepSilent/disser/blob/main/src/chart.rs) и [mentor.rs](https://github.com/KkeepSilent/disser/blob/main/src/mentor.rs).
 
 ## Известные ограничения
 

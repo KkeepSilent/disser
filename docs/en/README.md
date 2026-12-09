@@ -8,7 +8,7 @@ permalink: /docs/en/
 
 Educational trading simulator: random live market, Japanese candlesticks, virtual trades, Supabase and rule-based mentor.
 
-Next.js 15 · React 19 · TypeScript strict · Tailwind 3 · Recharts · Supabase
+Rust · Axum · maud (server-rendered HTML) · SVG chart · Supabase (PostgREST)
 
 ---
 
@@ -27,11 +27,11 @@ TradeMind Education is an educational simulator for practising trading decisions
 
 ## Quick Start
 
-1. Install **Node 24** and **pnpm 12.18.0** (`corepack enable`).
-2. `corepack pnpm install --frozen-lockfile`
-3. Copy `.env.example` to `.env.local`, specify `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
-4. Apply schema: `supabase-schema.sql`, then missing migrations from `supabase/migrations/`.
-5. `corepack pnpm dev` → http://127.0.0.1:3000 → access: `edu` / `123`.
+1. Install **Rust 1.85+** (`rustup`).
+2. Copy `.env.example` to `.env.local`, specify `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
+3. Apply schema: `supabase-schema.sql`, then missing migrations from `supabase/migrations/`.
+4. `cargo run` → http://127.0.0.1:3000 → access: `edu` / `123`.
+5. First administrator: `cargo run -- bootstrap-admin`.
 
 ---
 
@@ -45,12 +45,12 @@ TradeMind Education is an educational simulator for practising trading decisions
 | [API](api.md) / [Database](database.md) | Routes, RPC, transactions, RLS |
 | [Market](market-data.md) / [Chart](chart.md) | Ticks, candles, future protection |
 | [Simulator](simulator.md) / [Access](auth.md) | Trades, mentor, sessions, admin |
-| [Deployment](deployment.md) | Vercel, variables, limitations |
+| [Deployment](deployment.md) | Docker, variables, limitations |
 | [Diagnostics](troubleshooting.md) | Errors and fixes |
 | [Roadmap](roadmap.md) | Stages until May 2027 |
 | [Glossary](glossary.md) | Terms |
 
-Code check: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`.
+Code check: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (100% line coverage, enforced in CI).
 
 ---
 

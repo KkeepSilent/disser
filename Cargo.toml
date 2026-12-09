@@ -1,0 +1,57 @@
+[package]
+name = "trademind"
+default-run = "trademind"
+version = "0.10.0"
+edition = "2021"
+rust-version = "1.85"
+license-file = "LICENSE.md"
+description = "TradeMind Education — учебный торговый симулятор (Rust/Axum)"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", features = ["macros"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+tower-http = { version = "0.6", features = ["set-header", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+maud = { version = "0.27", features = ["axum"] }
+axum-extra = { version = "0.10", features = ["cookie"] }
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+rand = "0.8"
+scrypt = { version = "0.11", default-features = false }
+subtle = "2"
+regex = "1"
+once_cell = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+thiserror = "2"
+dotenvy = "0.15"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# scrypt с N = 65536 в отладочной сборке слишком медленный — оптимизируем его и в тестах.
+[profile.dev.package.scrypt]
+opt-level = 3
+[profile.dev.package.salsa20]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[lints.rust]
+# `cargo tarpaulin` компилирует тесты с `--cfg tarpaulin`.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(tarpaulin)"] }

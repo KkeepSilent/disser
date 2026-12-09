@@ -2,7 +2,7 @@
 
 Учебный торговый симулятор: случайный живой рынок, японские свечи, виртуальные сделки, Supabase и rule-based наставник.
 
-Next.js 15 · React 19 · TypeScript strict · Tailwind 3 · Recharts · Supabase
+Rust · Axum · maud (серверный HTML) · SVG-график · Supabase (PostgREST)
 
 ---
 
@@ -11,21 +11,38 @@ Next.js 15 · React 19 · TypeScript strict · Tailwind 3 · Recharts · Supabas
 TradeMind Education — учебный тренажёр для отработки торговых решений без риска реальных денег.
 
 - **Рынок:** случайный путь цены, генерируемый на сервере (HMAC-SHA-256), новые тики каждую секунду
-- **График:** японские свечи с объёмом на отдельной оси, ось цены справа
+- **График:** японские свечи с объёмом, ось цены справа; рисуется сервером в SVG
 - **Сделки:** открытие/закрытие по текущей серверной цене, защитный стоп-лосс, атомарное сохранение в Supabase
 - **Наставник:** проверка риска, стопа и дисциплины после каждой сделки
 - **Обучение:** отдельный раздел с модулями по риску, ордерам, тренду и дисциплине
 - **Вход:** `edu` / `123`, баланс и сделки в Supabase
 
+Вся логика написана на Rust. В браузере работает только небольшой скрипт ([assets/app.js](assets/app.js)): раз в секунду он запрашивает у сервера готовые HTML-фрагменты и вставляет их на страницу. Без JavaScript работают вход, обучение, тесты и кабинет управления.
+
 ---
 
 ## Быстрый старт
 
-1. Установите **Node 24** и **pnpm 12.18.0** (`corepack enable`).
-2. `corepack pnpm install --frozen-lockfile`
-3. Скопируйте `.env.example` в `.env.local`, укажите `SUPABASE_URL` и `SUPABASE_SECRET_KEY`.
-4. Примените схему: `supabase-schema.sql`, затем отсутствующие миграции из `supabase/migrations/`.
-5. `corepack pnpm dev` → http://127.0.0.1:3000 → вход: `edu` / `123`.
+1. Установите Rust 1.85+ (`rustup`).
+2. Скопируйте `.env.example` в `.env.local`, укажите `SUPABASE_URL` и `SUPABASE_SECRET_KEY`.
+3. Примените схему: `supabase-schema.sql`, затем отсутствующие миграции из `supabase/migrations/`.
+4. `cargo run` → http://127.0.0.1:3000 → вход: `edu` / `123`.
+5. Первый администратор: `cargo run -- bootstrap-admin` (пароль сохраняется в `.local/admin-credentials.json`).
+
+Контейнер: `docker build -t trademind . && docker run --env-file .env.local -p 3000:3000 trademind`.
+
+---
+
+## Проверка кода
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo tarpaulin --follow-exec --exclude-files 'tests/*'   # покрытие строк: 100%
+```
+
+Тесты не требуют Supabase: интеграционные тесты поднимают имитацию PostgREST в памяти и проходят по всем HTTP-маршрутам, HTML-формам и ошибкам базы. Отдельные тесты сверяют генератор цен и хеши паролей с эталонами исходной реализации на Node.js (`tests/fixtures/node-reference.json`): пути цен совпадают бит в бит, старые пароли сотрудников продолжают работать.
 
 ---
 
@@ -35,11 +52,11 @@ TradeMind Education — учебный тренажёр для отработк�
 |---|---|
 | [Индекс документации](docs/ru/README.md) | Все руководства и карта проекта |
 | [Быстрый старт](docs/ru/getting-started.md) | Окружение, env, Supabase, запуск |
-| [Архитектура](docs/ru/architecture.md) | Компоненты, слои, потоки запросов |
+| [Архитектура](docs/ru/architecture.md) | Модули, слои, потоки запросов |
 | [API](docs/ru/api.md) / [База данных](docs/ru/database.md) | Маршруты, RPC, транзакции, RLS |
 | [Рынок](docs/ru/market-data.md) / [График](docs/ru/chart.md) | Тики, свечи, защита будущего |
 | [Симулятор](docs/ru/simulator.md) / [Доступ](docs/ru/auth.md) | Сделки, наставник, сессии, админка |
-| [Деплой](docs/ru/deployment.md) | Vercel, переменные, ограничения |
+| [Деплой](docs/ru/deployment.md) | Docker, переменные, ограничения |
 | [Диагностика](docs/ru/troubleshooting.md) | Ошибки и их исправление |
 | [Roadmap](docs/ru/roadmap.md) | Этапы до мая 2027 |
 | [Глоссарий](docs/ru/glossary.md) | Термины |
@@ -48,8 +65,6 @@ TradeMind Education — учебный тренажёр для отработк�
 
 - [English](docs/en/README.md)
 - [Русский](docs/ru/README.md)
-
-Проверка кода: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`.
 
 ---
 
