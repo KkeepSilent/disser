@@ -87,7 +87,7 @@ Content-Type: application/json
 | POST | /api/staff/lessons | Администратор или модератор; новый урок |
 | PUT | /api/staff/lessons/:id | Администратор или модератор; полная запись с ожидаемой version |
 
-Описание структуры — [управление обучением](learning-management.md), типы — [learning.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/learning.ts).
+Описание структуры — [управление обучением](learning-management.md), типы — [learning.rs](https://github.com/KkeepSilent/disser/blob/main/src/learning.rs).
 
 ## Известные ограничения
 

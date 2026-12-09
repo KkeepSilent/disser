@@ -2,12 +2,11 @@
 
 | Symptom | Cause | Solution |
 |---|---|---|
-| `EADDRINUSE` on port 3000 | Port occupied | Free port 3000 or stop existing `next start` |
-| `503 DatabaseConfigurationError` | Missing `SUPABASE_SECRET_KEY` | Add to `.env.local` / Vercel env |
+| Port 3000 cannot be opened | Port occupied | Stop the other server or set `PORT` |
+| `503` "Supabase is not configured" | Missing `SUPABASE_URL` or `SUPABASE_SECRET_KEY` | Add to `.env.local` / host environment |
 | `401` on `/api/trades` | Not authenticated | Log in with `edu` / `123` |
-| `409 "Price changed"` | Stale price | Refresh page, retry with new price |
-| Empty chart | No session data | Click "Restart" to create new session |
-| Slow `GET /api/trades` | 3 round-trips to DB | Use `get_live_state` RPC (one round-trip) |
+| `403` "cross-site request" | `Origin` does not match `Host`, or plain http off localhost | Use https, or `localhost`/`127.0.0.1` locally |
+| `409 "Price changed"` | Stale price | Wait for a fresh price and retry |
+| Empty chart | No session data | Click "Restart" to create a new session |
 
 [Русский](../ru/troubleshooting.md) — переключиться на русский
-

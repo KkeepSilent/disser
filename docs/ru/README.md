@@ -42,10 +42,10 @@ TradeMind Education — учебный симулятор с виртуальн�
 
 ~~~mermaid
 flowchart LR
-    A["src/app: страницы и API"] --> B["src/components: интерфейс"]
-    A --> C["src/lib/server: авторизация и данные"]
-    B --> D["src/lib: модели и правила"]
-    B --> E["src/data: сценарии и уроки"]
+    A["src/routes: страницы и API"] --> B["src/pages.rs, src/admin.rs: HTML"]
+    A --> C["src/auth.rs, src/db.rs: доступ и данные"]
+    B --> D["src/chart.rs, src/mentor.rs: график и правила"]
+    A --> E["src/market.rs, src/learning.rs: рынок и уроки"]
     C --> F["Supabase: таблицы и RPC"]
 ~~~
 

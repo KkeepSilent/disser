@@ -5,13 +5,13 @@ lang: en
 permalink: /en/
 ---
 
-<!-- Generated from docs/en/README.md; run node scripts/prepare-pages.mjs after updating it. -->
+<!-- Generated from docs/en/README.md; run cargo run --bin prepare-pages after updating it. -->
 
 # TradeMind Education
 
 Educational trading simulator: random live market, Japanese candlesticks, virtual trades, Supabase and rule-based mentor.
 
-Next.js 15 · React 19 · TypeScript strict · Tailwind 3 · Recharts · Supabase
+Rust · Axum · maud (server-rendered HTML) · SVG chart · Supabase (PostgREST)
 
 ---
 
@@ -30,11 +30,11 @@ TradeMind Education is an educational simulator for practising trading decisions
 
 ## Quick Start
 
-1. Install **Node 24** and **pnpm 12.18.0** (`corepack enable`).
-2. `corepack pnpm install --frozen-lockfile`
-3. Copy `.env.example` to `.env.local`, specify `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
-4. Apply schema: `supabase-schema.sql`, then missing migrations from `supabase/migrations/`.
-5. `corepack pnpm dev` → http://127.0.0.1:3000 → access: `edu` / `123`.
+1. Install **Rust 1.85+** (`rustup`).
+2. Copy `.env.example` to `.env.local`, specify `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
+3. Apply schema: `supabase-schema.sql`, then missing migrations from `supabase/migrations/`.
+4. `cargo run` → http://127.0.0.1:3000 → access: `edu` / `123`.
+5. First administrator: `cargo run -- bootstrap-admin`.
 
 ---
 
@@ -48,12 +48,12 @@ TradeMind Education is an educational simulator for practising trading decisions
 | [API](../docs/en/api.md) / [Database](../docs/en/database.md) | Routes, RPC, transactions, RLS |
 | [Market](../docs/en/market-data.md) / [Chart](../docs/en/chart.md) | Ticks, candles, future protection |
 | [Simulator](../docs/en/simulator.md) / [Access](../docs/en/auth.md) | Trades, mentor, sessions, admin |
-| [Deployment](../docs/en/deployment.md) | Vercel, variables, limitations |
+| [Deployment](../docs/en/deployment.md) | Docker, variables, limitations |
 | [Diagnostics](../docs/en/troubleshooting.md) | Errors and fixes |
 | [Roadmap](../docs/en/roadmap.md) | Stages until May 2027 |
 | [Glossary](../docs/en/glossary.md) | Terms |
 
-Code check: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`.
+Code check: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (100% line coverage, enforced in CI).
 
 ---
 
