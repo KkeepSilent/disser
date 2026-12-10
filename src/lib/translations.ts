@@ -1,6 +1,15 @@
 export type Language = "ru" | "en";
 
 const english: Record<string, string> = {
+  "Скользящие средние": "Moving averages",
+  "Предыдущие свечи": "Previous candles",
+  "Следующие свечи": "Next candles",
+  "Уменьшить график": "Zoom out",
+  "Увеличить график": "Zoom in",
+  "К текущей цене": "Back to latest price",
+  "Закрыть урок": "Close lesson",
+  "Выход": "Exit",
+  "Сделки": "Trades",
   "Сменить мой пароль": "Change my password",
   "Текущий пароль": "Current password",
   "Повторите новый пароль": "Confirm new password",

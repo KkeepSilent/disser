@@ -5,14 +5,21 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ink: "#171717",
-        paper: "#f7f5ef",
-        mint: "#88d4ab",
-        coral: { DEFAULT: "#f36f5f", deep: "#b23a2c" },
-        steel: "#49627a"
+        ink: "#1f2937",
+        muted: "#4b5563",
+        paper: "#fafaf0",
+        accent: "#b45309",
+        olive: "#727960",
+        mint: "#d9e7d2",
+        coral: { DEFAULT: "#c98e74", deep: "#a34f3c" },
+        steel: "#68705c"
+      },
+      fontFamily: {
+        sans: ["var(--font-body)", "Arial", "sans-serif"],
+        display: ["var(--font-heading)", "Georgia", "serif"]
       },
       boxShadow: {
-        panel: "0 18px 55px rgba(28, 37, 44, 0.12)"
+        panel: "0 4px 6px -1px rgba(63, 67, 45, 0.07), 0 2px 4px -2px rgba(63, 67, 45, 0.05)"
       }
     }
   },

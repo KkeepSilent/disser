@@ -27,7 +27,7 @@ export function LogoutButton({ mode = "user" }: { mode?: "user" | "staff" }) {
   }
 
   return <div>
-    <button type="button" disabled={pending} onClick={() => void logout()} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-ink/20 bg-white px-4 text-sm font-semibold hover:bg-paper disabled:opacity-50">
+    <button type="button" disabled={pending} onClick={() => void logout()} className="inline-flex min-h-11 w-36 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-white px-3 text-sm font-semibold text-steel shadow-sm hover:bg-paper disabled:opacity-50">
       <LogOut size={16} aria-hidden="true" />{t(pending ? "Выходим…" : "Выйти")}
     </button>
     {error && <p role="alert" className="mt-2 max-w-xs text-sm text-coral-deep">{t(error)}</p>}
@@ -37,7 +37,7 @@ export function LogoutButton({ mode = "user" }: { mode?: "user" | "staff" }) {
 export function StaffSessionControls({ staff }: { staff: StaffUser | null }) {
   const { t } = useLanguage();
   return <div className="flex flex-wrap items-center gap-3">
-    {staff && <Link href="/admin" className="inline-flex min-h-11 items-center text-sm font-semibold text-steel underline underline-offset-2">{staff.username} · {t(staff.role === "admin" ? "Администратор" : "Модератор")}</Link>}
+    {staff && <Link href="/admin" className="inline-flex min-h-11 w-44 items-center text-sm font-semibold text-steel underline underline-offset-2"><span className="truncate" title={`${staff.username} · ${t(staff.role === "admin" ? "Администратор" : "Модератор")}`}>{staff.username} · {t(staff.role === "admin" ? "Администратор" : "Модератор")}</span></Link>}
     <LogoutButton />
   </div>;
 }

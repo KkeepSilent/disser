@@ -29,18 +29,18 @@ export function StaffPasswordForm({ username }: { username: string }) {
     finally { setPending(false); }
   }
   return <details className="panel mb-5 rounded-lg p-5"><summary className="cursor-pointer font-bold">{t("Сменить мой пароль")}</summary>
-    {saved ? <div className="mt-4 space-y-3"><p role="status">{t("Пароль сохранён в базе. Все служебные сессии завершены. Войдите с новым паролем.")}</p><a className="inline-flex min-h-11 items-center rounded-md bg-ink px-4 text-white" href="/admin/login">{t("Войти")}</a></div>
+    {saved ? <div className="mt-4 space-y-3"><p role="status">{t("Пароль сохранён в базе. Все служебные сессии завершены. Войдите с новым паролем.")}</p><a className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-white" href="/admin/login">{t("Войти")}</a></div>
       : <form onSubmit={submit} className="mt-4 space-y-3">
-        <p className="text-sm text-ink/75">{t("Пароль меняется для этого аккаунта на всех сайтах, подключённых к той же базе. После сохранения потребуется войти заново.")}</p>
+        <p className="text-sm text-muted">{t("Пароль меняется для этого аккаунта на всех сайтах, подключённых к той же базе. После сохранения потребуется войти заново.")}</p>
         <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
         <fieldset disabled={pending} className="grid gap-3 md:grid-cols-3">
           <label className="text-sm">{t("Текущий пароль")}<input className="mt-1 block h-11 w-full rounded-md border border-ink/20 px-3" type="password" name="currentPassword" autoComplete="current-password" required maxLength={128} value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></label>
           <label className="text-sm">{t("Новый пароль")}<input className="mt-1 block h-11 w-full rounded-md border border-ink/20 px-3" type="password" name="newPassword" autoComplete="new-password" required minLength={14} maxLength={128} value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
           <label className="text-sm">{t("Повторите новый пароль")}<input className="mt-1 block h-11 w-full rounded-md border border-ink/20 px-3" type="password" name="confirmPassword" autoComplete="new-password" required minLength={14} maxLength={128} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>
         </fieldset>
-        <p className="text-xs text-ink/75">{t("Пароль: 14–128 символов, минимум 6 разных.")}</p>
+        <p className="text-xs text-muted">{t("Пароль: 14–128 символов, минимум 6 разных.")}</p>
         {error && <p role="alert" className="text-sm text-coral-deep">{t(error)}</p>}
-        <button disabled={pending} className="min-h-11 rounded-md bg-ink px-4 text-white disabled:opacity-50">{t(pending ? "Сохраняем…" : "Сохранить новый пароль")}</button>
+        <button disabled={pending} className="min-h-11 rounded-md bg-accent px-4 text-white disabled:opacity-50">{t(pending ? "Сохраняем…" : "Сохранить новый пароль")}</button>
       </form>}
   </details>;
 }

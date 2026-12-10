@@ -6,7 +6,7 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
       <p className="text-sm font-semibold uppercase tracking-wide text-coral-deep">TradeMind Education</p>
       <h1 className="mt-3 text-2xl font-bold">Не удалось загрузить страницу</h1>
       <p className="mt-2 text-sm text-ink/65">Попробуйте обновить экран. Если ошибка повторится, войдите в систему заново.</p>
-      <button className="mt-5 h-10 rounded-md bg-ink px-5 text-sm font-semibold text-white" onClick={() => reset()} type="button">
+      <button className="mt-5 h-10 rounded-md bg-accent px-5 text-sm font-semibold text-white" onClick={() => reset()} type="button">
         Попробовать снова
       </button>
     </main>

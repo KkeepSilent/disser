@@ -1,16 +1,18 @@
 "use client";
 
 import { useLanguage } from "@/components/LanguageProvider";
+import { MentorPanel } from "@/components/MentorPanel";
+import { TradingChart } from "@/components/TradingChart";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowDown, ArrowUp, LoaderCircle, PlayCircle } from "lucide-react";
-import {
-  Bar, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis
-} from "recharts";
 import { scenarios } from "@/data/scenarios";
 import { analyzeTrade } from "@/lib/mentor";
+import { getChartScale } from "@/lib/chart";
 import type { Language } from "@/lib/translations";
 import type { Candle, MentorFeedback, Trade, TradeSide } from "@/lib/types";
+
+const JOURNAL_PAGE_SIZE = 5;
 
 type StoredTrade = {
   id: string;
@@ -30,6 +32,7 @@ type StoredTrade = {
 };
 
 type SimulatorProps = {
+  feedback: MentorFeedback[];
   userId: string;
   balance: number;
   onBalanceChange: (balance: number) => void;
@@ -55,7 +58,7 @@ type LiveState = {
   trade?: StoredTrade;
 };
 
-export function Simulator({ userId, balance, onBalanceChange, onFeedback }: SimulatorProps) {
+export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedback }: SimulatorProps) {
   const { t, language, formatMoney, formatPercent, formatSignedMoney } = useLanguage();
   const [scenarioId, setScenarioId] = useState(scenarios[0].id);
   const [quantity, setQuantity] = useState("");
@@ -63,7 +66,6 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
   const [stopLoss, setStopLoss] = useState("");
   const [live, setLive] = useState<LiveState | null>(null);
   const [connected, setConnected] = useState(false);
-  const [hoveredCandle, setHoveredCandle] = useState<Candle | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [closingTradeIds, setClosingTradeIds] = useState<string[]>([]);
@@ -75,8 +77,6 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
   const session = useRef("");
   const lastSnapshot = useRef(0);
   const pollController = useRef<AbortController | null>(null);
-  const chartViewport = useRef<HTMLDivElement | null>(null);
-  const followLive = useRef(true);
   const scenario = scenarios.find((item) => item.id === scenarioId) ?? scenarios[0];
   const hasSnapshot = live?.scenario_id === scenarioId;
   const sessionId = hasSnapshot ? live.session_id : "";
@@ -85,20 +85,16 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
   const currentPrice = hasSnapshot ? live.current_price : 0;
   const visibleCandles = useMemo(() => hasSnapshot ? live.candles.slice(-120) : [], [hasSnapshot, live]);
   const visibleTrades = hasSnapshot ? live.trades : [];
-  const pageCount = Math.max(1, Math.ceil(visibleTrades.length / 10));
+  const pageCount = Math.max(1, Math.ceil(visibleTrades.length / JOURNAL_PAGE_SIZE));
   const currentPage = Math.min(journalPage, pageCount);
-  const pageTrades = visibleTrades.slice((currentPage - 1) * 10, currentPage * 10);
+  const pageStart = (currentPage - 1) * JOURNAL_PAGE_SIZE;
+  const pageTrades = visibleTrades.slice(pageStart, pageStart + JOURNAL_PAGE_SIZE);
   const openTrades = visibleTrades.filter((trade) => trade.status === "open");
   const parsedQuantity = Number(quantity);
   const parsedStop = stopLoss.trim() ? Number(stopLoss) : null;
   const notional = parsedQuantity * currentPrice;
   const chartScale = getChartScale(visibleCandles, currentPrice || 1, openTrades);
   const stopExamples = `${t("Стоп")} Buy: ${formatQuote(currentPrice * 0.98, language)} (${t("ниже входа")}) · ${t("Стоп")} Sell: ${formatQuote(currentPrice * 1.02, language)} (${t("выше входа")})`;
-  const chartCandles = useMemo(() => visibleCandles.map((candle) => ({ ...candle, range: [candle.low, candle.high] as [number, number] })), [visibleCandles]);
-  const maxVolume = Math.max(1, ...chartCandles.map((candle) => candle.volume));
-  const legendCandle = visibleCandles.find((candle) => candle.time === hoveredCandle?.time) ?? currentCandle;
-  const candleChange = legendCandle.close - legendCandle.open;
-  const candleChangePercent = legendCandle.open === 0 ? 0 : candleChange / legendCandle.open * 100;
   const quantityError = !quantity.trim() || !Number.isFinite(parsedQuantity) || parsedQuantity < 0.01 || parsedQuantity > 1e9
     ? "Размер позиции должен быть от 0.01 до 1 000 000 000." : null;
   const fundsError = !quantityError && notional > balance
@@ -160,7 +156,6 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
             session.current = "";
             lastSnapshot.current = 0;
             setLive(null);
-            setHoveredCandle(null);
           }
           setLoading(needsInitialization);
           setNetworkError(msg);
@@ -187,10 +182,6 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
     const scale = 10 ** decimals;
     setQuantity(String(Math.max(0.01, Math.floor((balance * 0.05 / currentPrice) * scale) / scale)));
   }, [balance, currentPrice, hasSnapshot, quantityEdited, scenario.asset]);
-
-  useEffect(() => {
-    if (chartViewport.current && followLive.current) chartViewport.current.scrollLeft = chartViewport.current.scrollWidth;
-  }, [currentCandle.time]);
 
   async function act(url: string, values: Record<string, unknown>, closingId?: string) {
     if (mutation.current || !sessionId) return null;
@@ -234,19 +225,18 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
 
   async function restartScenario() {
     if (!await act("/api/simulations/restart", {})) return;
-    setHoveredCandle(null);
     setStopLoss("");
     setQuantityEdited(false);
     setNotice("Начат новый случайный путь. Старые позиции закрыты, история сохранена.");
   }
 
   return (
+    <div className="space-y-5">
     <section className="panel min-w-0 rounded-lg p-5">
       <div className="mb-5 flex flex-col justify-between gap-4 md:flex-row md:items-start">
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-steel">{t("Симулятор без платных API")}</p>
           <h2 className="text-xl font-bold">{t(scenario.title)}</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-ink/68">{t(scenario.description)} {t("Фокус урока:")} {t(scenario.lessonFocus)}</p>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">{t(scenario.description)} {t("Фокус урока:")} {t(scenario.lessonFocus)}</p>
         </div>
         <select
           aria-label={t("Сценарий")}
@@ -256,7 +246,6 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
             setLoading(true);
             setLive(null);
             setConnected(false);
-            setHoveredCandle(null);
             setStopLoss("");
             setQuantity("");
             setQuantityEdited(false);
@@ -271,103 +260,32 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
         </select>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
-        {hasSnapshot ? <div className="h-[350px] min-w-0 rounded-md border border-ink/10 bg-white p-3" role="img" aria-label={`${t("Свечной график")} ${scenario.asset}. ${t("Цена")}: ${formatMoney(currentPrice)} · ${currentCandle.time} UTC.`}>
-          <div className="mb-1 flex min-h-7 flex-wrap items-center gap-x-2 text-[10px] leading-4 sm:gap-x-3 sm:text-xs">
-            <span className="font-semibold text-ink/70">{legendCandle.time}</span>
-            <OhlcValue label={t("ОТКР")} value={legendCandle.open} />
-            <OhlcValue label={t("МАКС")} value={legendCandle.high} />
-            <OhlcValue label={t("МИН")} value={legendCandle.low} />
-            <OhlcValue label={t("ЗАКР")} value={legendCandle.close} />
-            <span className={`font-semibold ${candleChange >= 0 ? "text-[#08784f]" : "text-[#b23a2c]"}`}>
-              {formatSigned(candleChange, 2, language)} ({formatSigned(candleChangePercent, 2, language)}%)
-            </span>
-          </div>
-          <div className="h-[calc(100%-32px)] overflow-x-auto" ref={chartViewport} onScroll={(event) => {
-            const viewport = event.currentTarget;
-            followLive.current = viewport.scrollWidth - viewport.scrollLeft - viewport.clientWidth < 30;
-          }}>
-            <div style={{ minWidth: Math.max(280, chartCandles.length * 14), height: "100%" }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart
-                data={chartCandles}
-                margin={{ top: 20, right: 8, bottom: 8, left: 0 }}
-                barCategoryGap="10%"
-                onMouseMove={(state) => setHoveredCandle((state?.activePayload?.[0]?.payload as Candle | undefined) ?? null)}
-                onMouseLeave={() => setHoveredCandle(null)}
-              >
-                <CartesianGrid stroke="#e5e0d5" strokeDasharray="3 3" />
-                <XAxis
-                  xAxisId="time"
-                  dataKey="time"
-                  interval={Math.max(0, Math.ceil(visibleCandles.length / 4) - 1)}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 11, fill: "#49627a" }}
-                />
-                <XAxis xAxisId="volumeTime" dataKey="time" hide />
-                <YAxis
-                  yAxisId="price"
-                  orientation="right"
-                  domain={chartScale.domain}
-                  allowDataOverflow
-                  ticks={chartScale.ticks}
-                  tickFormatter={(value: number) => formatPrice(value, chartScale.decimals, language)}
-                  tick={{ fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={76}
-                />
-                <YAxis yAxisId="volume" hide domain={[0, maxVolume * 4]} />
-                <Tooltip
-                  cursor={{ stroke: "#9aa4ae", strokeDasharray: "4 4" }}
-                  content={(props) => <CandleTooltip active={props.active} candle={props.payload?.[0]?.payload as Candle | undefined} />}
-                />
-                <Bar yAxisId="price" xAxisId="time" dataKey="range" name={t("Свеча")} shape={<CandleShape />} isAnimationActive={false} />
-                <Bar yAxisId="volume" xAxisId="volumeTime" dataKey="volume" name={t("Объём")} shape={<VolumeBar />} isAnimationActive={false} />
-                <ReferenceLine xAxisId="time" yAxisId="price" y={currentPrice} stroke="#49627a" strokeDasharray="5 4" label={(props) => <CurrentPriceLabel {...props} price={currentPrice} time={currentCandle.time} />} />
-                {openTrades.map((trade) => <ReferenceLine key={`entry-${trade.id}`} xAxisId="time" yAxisId="price" y={Number(trade.entry_price)} stroke="#7158a5" strokeDasharray="3 4" label={{ value: `${t("Вход")} ${trade.side.toUpperCase()}`, position: "insideBottomLeft", fill: "#5b4787", fontSize: 10 }} />)}
-                {chartScale.insideStops.map((price) => <ReferenceLine key={price} xAxisId="time" yAxisId="price" y={price} stroke="#a83b32" strokeDasharray="4 3" label={{ value: t("Стоп"), position: "insideTopLeft", fill: "#8a2f29", fontSize: 10 }} />)}
-                {chartScale.edgeStops.map(({ direction, boundary, prices }) => (
-                  <ReferenceLine
-                    key={direction} xAxisId="time" yAxisId="price" y={boundary} stroke="#a83b32" strokeDasharray="4 3"
-                    label={{
-                      value: `${formatEdgeStop(direction, prices[0], currentPrice, t("Стоп"), language)}${prices.length > 1 ? ` · +${prices.length - 1}` : ""}`,
-                      position: direction === "↓" ? "insideTopLeft" : "insideBottomLeft", fill: "#8a2f29", fontSize: 10
-                    }}
-                  />
-                ))}
-                {hoveredCandle && <ReferenceLine xAxisId="time" yAxisId="price" x={hoveredCandle.time} stroke="#9aa4ae" strokeDasharray="3 3" />}
-                {hoveredCandle && <ReferenceLine xAxisId="time" yAxisId="price" y={hoveredCandle.close} stroke="#9aa4ae" strokeDasharray="3 3" />}
-              </ComposedChart>
-            </ResponsiveContainer>
-            </div>
-          </div>
-        </div> : (
-          <div className="grid h-[350px] place-items-center rounded-md border border-ink/10 bg-white p-3 text-sm text-ink/75" role="status">
+      <div className="grid items-stretch gap-4 lg:grid-cols-[1fr_280px]" data-testid="market-workspace">
+        {hasSnapshot ? <TradingChart key={scenarioId} candles={visibleCandles} asset={scenario.asset} price={currentPrice} openTrades={openTrades} /> : (
+          <div className="grid h-[400px] place-items-center rounded-md bg-paper/50 p-3 text-sm text-muted lg:h-auto lg:min-h-[400px]" role="status">
             {loading ? t("Загружаем котировки…") : t("Котировки недоступны")}
           </div>
         )}
 
-        <div className="rounded-md border border-ink/10 bg-white p-4">
+        <div className="rounded-lg bg-paper/70 p-4">
           <div className="mb-4 grid grid-cols-2 gap-3">
             <Metric label={t("Баланс")} value={formatMoney(balance)} />
             <Metric label={t("Цена")} value={hasSnapshot ? formatMoney(currentPrice) : "—"} />
           </div>
           <div className="mb-4 rounded-md bg-paper px-3 py-2 text-sm">
-            <div className="flex items-center justify-between gap-2"><span className="text-ink/65">{t("Рыночное время")} (UTC)</span><span className="font-semibold">{hasSnapshot ? `${currentCandle.time} · ${candleIndex + 1}/${live.total_candles}` : "—"}</span></div>
+            <div className="flex items-center justify-between gap-2"><span className="text-muted">{t("Рыночное время")} (UTC)</span><span className="font-semibold">{hasSnapshot ? `${currentCandle.time} · ${candleIndex + 1}/${live.total_candles}` : "—"}</span></div>
             {hasSnapshot && <>
               <p className={`mt-2 text-xs font-semibold ${connected ? "text-[#08784f]" : "text-coral-deep"}`} role="status">
                 {marketFinished ? t("Сеанс завершён") : `${connected ? live.paused ? t("● Пауза") : "● Live" : t("○ нет данных")} · ${connected ? t("обновлено") : t("последняя цена от")} ${new Date(live.snapshot_at).toLocaleTimeString("ru-RU", { timeZone: "UTC" })}`}
               </p>
               <div className="mt-2 flex gap-2">
-                <button className="h-9 flex-1 rounded-md bg-ink px-3 text-xs font-semibold text-white disabled:opacity-50" disabled={pending || closingTradeIds.length > 0 || !connected || marketFinished} onClick={() => void act("/api/market/live", { action: live.paused ? "resume" : "pause" })} type="button">{live.paused ? t("Продолжить") : t("Пауза")}</button>
+                <button className="h-9 flex-1 rounded-md bg-accent px-3 text-xs font-semibold text-white disabled:opacity-50" disabled={pending || closingTradeIds.length > 0 || !connected || marketFinished} onClick={() => void act("/api/market/live", { action: live.paused ? "resume" : "pause" })} type="button">{live.paused ? t("Продолжить") : t("Пауза")}</button>
                 <select aria-label={t("Длительность свечи")} className="h-9 rounded-md border border-ink/20 bg-white px-2 text-xs" disabled={pending || closingTradeIds.length > 0 || !connected || marketFinished} value={live.candle_ticks} onChange={(event) => void act("/api/market/live", { action: "speed", candle_ticks: Number(event.target.value) })}>
                   <option value={1}>{t("1 с")}</option><option value={3}>{t("3 с")}</option><option value={5}>{t("5 с")}</option><option value={15}>{t("15 с")}</option>
                 </select>
               </div>
               <button className="mt-2 h-9 w-full rounded-md border border-ink/20 bg-white px-3 text-xs font-semibold disabled:opacity-50" disabled={pending || closingTradeIds.length > 0 || !connected} onClick={() => void restartScenario()} type="button">{t("Начать заново")}</button>
-              <p className="mt-2 text-xs leading-5 text-ink/75">{t("Пауза и скорость общие для всех посетителей. Перезапуск закроет открытые позиции.")}</p>
+              <p className="mt-2 text-xs leading-5 text-muted">{t("Пауза и скорость общие для всех посетителей. Перезапуск закроет открытые позиции.")}</p>
             </>}
           </div>
           <label className="mb-3 block text-sm font-medium">{t("Размер позиции")}<input className="mt-1 h-10 w-full rounded-md border border-ink/10 px-3 disabled:bg-paper" disabled={loading || pending || marketFinished} min="0.01" onChange={(event) => { setQuantityEdited(true); setQuantity(event.target.value); }} step={scenario.asset === "BTC" ? "0.0001" : scenario.asset === "ETH" ? "0.001" : "0.01"} type="number" value={quantity} />
@@ -380,7 +298,7 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
               Stop-loss
               <input className="mt-1 h-10 w-full rounded-md border border-ink/10 px-3 disabled:bg-paper" aria-describedby="stop-loss-examples" disabled={loading || pending || marketFinished} onChange={(event) => setStopLoss(event.target.value)} placeholder={t("Уровень стоп-лосса")} type="number" value={stopLoss} />
             </label>
-            <p id="stop-loss-examples" className="mt-1 text-xs leading-5 text-ink/75">{hasSnapshot ? stopExamples : ""}</p>
+            <p id="stop-loss-examples" className="mt-1 text-xs leading-5 text-muted">{hasSnapshot ? stopExamples : ""}</p>
           </div>
           {chartScale.edgeStops.some(({ prices }) => prices.length > 1) && (
             <ul aria-label={t("Стопы за пределами графика")} className="mb-3 space-y-1 text-xs text-coral-deep">
@@ -394,84 +312,51 @@ export function Simulator({ userId, balance, onBalanceChange, onFeedback }: Simu
             <TradeButton disabled={tradeDisabled || Boolean(sellStopError)} loading={pending} label="Sell" side="sell" onClick={() => void openTrade("sell")} />
           </div>
           {hasSnapshot && (buyStopError || sellStopError) && !stopValueError && <div className="mt-2 space-y-1 text-xs text-coral-deep">{buyStopError && <p>Buy: {t(buyStopError)}</p>}{sellStopError && <p>Sell: {t(sellStopError)}</p>}</div>}
-          <p className="mt-2 text-xs leading-5 text-ink/75">{t("Случайный рынок · демонстрационные данные")}</p>
-          {tradeReason && <p className="mt-1 text-xs text-ink/70">{t(tradeReason)}</p>}
+          <p className="mt-2 text-xs leading-5 text-muted">{t("Случайный рынок · демонстрационные данные")}</p>
+          {tradeReason && <p className="mt-1 text-xs text-muted">{t(tradeReason)}</p>}
           {(error || networkError) && <p aria-live="polite" className="mt-3 rounded-md bg-coral/10 px-3 py-2 text-sm text-coral-deep">{t(error || networkError)}</p>}
           {notice && <p aria-live="polite" className="mt-3 rounded-md bg-mint/20 px-3 py-2 text-sm">{t(notice)}</p>}
         </div>
       </div>
 
-      <div className="mt-5 rounded-md border border-ink/10 bg-white">
+    </section>
+    <div className="grid min-w-0 items-stretch gap-5 lg:grid-cols-2" data-testid="simulation-review">
+      <MentorPanel feedback={feedback} />
+      <section className="panel min-w-0 overflow-hidden rounded-lg" aria-label={t("Журнал сделок")}>
         <div className="flex items-center gap-2 border-b border-ink/10 px-4 py-3">
           <Activity className="text-steel" size={17} />
           <h3 className="font-semibold">{t("Журнал сделок")} · {scenario.asset}</h3>
         </div>
-        {loading ? <div className="px-4 py-5 text-sm text-ink/70">{t("Загружаем журнал…")}</div> : visibleTrades.length === 0 ? (
-          <div className="flex items-center gap-2 px-4 py-5 text-sm text-ink/70"><PlayCircle size={18} />{t("Сделок в этом сценарии пока нет.")}</div>
+        {loading ? <div className="px-4 py-5 text-sm text-muted">{t("Загружаем журнал…")}</div> : visibleTrades.length === 0 ? (
+          <div className="flex items-center gap-2 px-4 py-5 text-sm text-muted"><PlayCircle size={18} />{t("Сделок в этом сценарии пока нет.")}</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
-              <thead className="bg-paper/80 text-xs uppercase tracking-wide text-ink/75"><tr><th className="px-4 py-3">{t("Сторона")}</th><th className="px-4 py-3">{t("Вход / выход")}</th><th className="px-4 py-3">{t("Кол-во")}</th><th className="px-4 py-3">Stop</th><th className="px-4 py-3">{t("Риск")}</th><th className="px-4 py-3">{t("Статус")}</th><th className="px-4 py-3">{t("Результат")}</th><th className="px-4 py-3">{t("Действие")}</th></tr></thead>
-              <tbody>{pageTrades.map((trade) => <tr className="border-t border-ink/10" key={trade.id}>
-                <td className="px-4 py-3 font-medium">{trade.side.toUpperCase()} · {trade.asset_symbol}</td>
-                <td className="px-4 py-3">{formatMoney(Number(trade.entry_price))}{trade.exit_price === null ? "" : ` → ${formatMoney(Number(trade.exit_price))}`}</td>
-                <td className="px-4 py-3">{Number(trade.quantity)}</td>
-                <td className="px-4 py-3">{trade.stop_loss === null ? t("нет") : formatMoney(Number(trade.stop_loss))}</td>
-                <td className="px-4 py-3">{formatPercent(Number(trade.risk_percent))}</td>
-                <td className="px-4 py-3">{trade.status === "open" ? t("Открыта") : trade.status === "closed" ? t("Закрыта") : t("Отменена")}</td>
-                <td className="px-4 py-3">{trade.realized_pnl === null ? "—" : formatSignedMoney(Number(trade.realized_pnl))}</td>
-                <td className="px-4 py-3">{trade.status === "open" && <button className="rounded-md bg-paper px-3 py-1.5 text-xs font-semibold disabled:opacity-60" disabled={pending || closingTradeIds.includes(trade.id)} onClick={() => void closeTrade(trade)} type="button">{closingTradeIds.includes(trade.id) ? t("Обработка…") : t("Закрыть")}</button>}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-ink/10" aria-label={t("Сделки")}>
+            {pageTrades.map((trade) => <li className="space-y-2 px-4 py-3 text-sm" key={trade.id}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{trade.side.toUpperCase()} · {trade.asset_symbol}</span><span className="rounded bg-paper px-2 py-1 text-xs text-muted">{t(trade.status === "open" ? "Открыта" : trade.status === "closed" ? "Закрыта" : "Отменена")}</span></div>
+                <span className="font-semibold tabular-nums" aria-label={t("Результат")}>{trade.realized_pnl === null ? "—" : formatSignedMoney(Number(trade.realized_pnl))}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums"><span><span className="text-muted">{t("Вход")}: </span>{formatMoney(Number(trade.entry_price))}</span>{trade.exit_price !== null && <span><span className="text-muted">{t("Выход")}: </span>{formatMoney(Number(trade.exit_price))}</span>}</div>
+              <dl className="grid grid-cols-3 gap-2 text-xs">
+                <div className="min-w-0"><dt className="text-muted">{t("Кол-во")}</dt><dd className="break-words font-medium tabular-nums">{Number(trade.quantity)}</dd></div>
+                <div className="min-w-0"><dt className="text-muted">{t("Стоп")}</dt><dd className="break-words font-medium tabular-nums">{trade.stop_loss === null ? t("нет") : formatMoney(Number(trade.stop_loss))}</dd></div>
+                <div className="min-w-0"><dt className="text-muted">{t("Риск")}</dt><dd className="font-medium tabular-nums">{formatPercent(Number(trade.risk_percent))}</dd></div>
+              </dl>
+              {trade.status === "open" && <div className="flex justify-end"><button className="min-h-11 rounded-md border border-ink/15 bg-paper px-3 text-xs font-semibold disabled:opacity-60" disabled={pending || closingTradeIds.includes(trade.id)} onClick={() => void closeTrade(trade)} type="button">{closingTradeIds.includes(trade.id) ? t("Обработка…") : t("Закрыть")}</button></div>}
+            </li>)}
+          </ul>
         )}
         {!loading && visibleTrades.length > 0 && <nav aria-label={t("Навигация по журналу")} className="flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 px-4 py-3 text-sm">
-          <span aria-live="polite">{t("Страница")} {currentPage} {t("из")} {pageCount} · {(currentPage - 1) * 10 + 1}–{Math.min(currentPage * 10, visibleTrades.length)} / {visibleTrades.length}</span>
+          <span aria-live="polite">{t("Страница")} {currentPage} {t("из")} {pageCount} · {pageStart + 1}–{Math.min(pageStart + JOURNAL_PAGE_SIZE, visibleTrades.length)} / {visibleTrades.length}</span>
           <div className="flex gap-2">
             <button type="button" className="rounded-md border border-ink/15 px-3 py-2 disabled:opacity-40" disabled={currentPage === 1} onClick={() => setJournalPage(currentPage - 1)}>{t("Назад")}</button>
             <button type="button" className="rounded-md border border-ink/15 px-3 py-2 disabled:opacity-40" disabled={currentPage === pageCount} onClick={() => setJournalPage(currentPage + 1)}>{t("Далее")}</button>
           </div>
         </nav>}
-      </div>
-    </section>
+      </section>
+    </div>
+    </div>
   );
-}
-
-function getChartScale(candles: Candle[], currentPrice: number, openTrades: StoredTrade[]) {
-  const candlePrices = [currentPrice, ...candles.flatMap((candle) => [candle.low, candle.high])];
-  const candleMin = Math.min(...candlePrices);
-  const candleMax = Math.max(...candlePrices);
-  const stopTolerance = currentPrice * 0.01;
-  const stops = [...new Set(openTrades.map((trade) => Number(trade.stop_loss)))]
-    .filter((price) => Number.isFinite(price) && price > 0);
-  const nearbyStops = stops.filter((price) =>
-    price >= candleMin - stopTolerance && price <= candleMax + stopTolerance
-  );
-  const entries = openTrades.map((trade) => Number(trade.entry_price))
-    .filter((price) => Number.isFinite(price) && price > 0);
-  const dataMin = Math.min(candleMin, ...entries, ...nearbyStops);
-  const dataMax = Math.max(candleMax, ...entries, ...nearbyStops);
-  const padding = (dataMax - dataMin) * 0.08 || currentPrice * 0.002;
-  const min = Math.max(0, dataMin - padding);
-  const max = dataMax + padding;
-  const rawStep = (max - min) / 5;
-  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
-  const normalized = rawStep / magnitude;
-  const niceMultiplier = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
-  const step = niceMultiplier * magnitude;
-  const firstTick = Math.ceil(min / step);
-  const count = Math.floor(max / step) - firstTick + 1;
-  const decimals = Math.min(12, Math.max(0, -Math.floor(Math.log10(step))));
-  return {
-    domain: [min, max] as [number, number],
-    ticks: Array.from({ length: count }, (_, index) => Number(((firstTick + index) * step).toPrecision(12))),
-    insideStops: stops.filter((price) => price >= min && price <= max),
-    edgeStops: [
-      { direction: "↓" as const, boundary: min, prices: stops.filter((price) => price < min).sort((a, b) => b - a) },
-      { direction: "↑" as const, boundary: max, prices: stops.filter((price) => price > max).sort((a, b) => a - b) }
-    ].filter(({ prices }) => prices.length > 0),
-    decimals
-  };
 }
 
 function formatQuote(value: number, language: Language = "ru") {
@@ -483,82 +368,6 @@ function formatEdgeStop(direction: "↓" | "↑", price: number, currentPrice: n
     signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 1
   }).replace("-", "−");
   return `${direction} ${label} ${formatQuote(price, language)} (${distance} %)`;
-}
-
-function formatPrice(value: number, maximumFractionDigits: number, language: Language = "ru") {
-  return value.toLocaleString(language === "en" ? "en-US" : "ru-RU", { maximumFractionDigits });
-}
-
-function formatSigned(value: number, maximumFractionDigits = 2, language: Language = "ru") {
-  const sign = value >= 0 ? "+" : "−";
-  return `${sign}${Math.abs(value).toLocaleString(language === "en" ? "en-US" : "ru-RU", { maximumFractionDigits })}`;
-}
-
-function OhlcValue({ label, value }: { label: string; value: number }) {
-  const { t, language } = useLanguage();
-  return <span className="text-ink/70"><span className="text-ink/70">{t(label)}</span> {formatPrice(value, 2, language)}</span>;
-}
-
-type CandleShapeData = Candle & { range: [number, number] };
-type CandleShapeProps = { x?: number; y?: number; width?: number; height?: number; payload?: CandleShapeData };
-
-function CandleShape({ x = 0, y = 0, width = 0, height = 0, payload }: CandleShapeProps) {
-  if (!payload) return null;
-  const { open, close, high, low, range } = payload;
-  const [rangeLow, rangeHigh] = range;
-  const span = rangeHigh - rangeLow || 1;
-  const toPx = (value: number) => y + ((rangeHigh - value) / span) * height;
-  const color = close >= open ? "#0d9e6f" : "#e04b45";
-  const bodyTop = toPx(Math.max(open, close));
-  const bodyBottom = toPx(Math.min(open, close));
-  const bodyHeight = Math.max(bodyBottom - bodyTop, 1);
-  const center = x + width / 2;
-  const bodyWidth = Math.max(width * 0.78, 1);
-
-  return (
-    <g className="candle-shape" data-direction={close >= open ? "up" : "down"} data-open={open} data-close={close}>
-      <line x1={center} x2={center} y1={toPx(high)} y2={toPx(low)} stroke={color} strokeWidth={1.25} />
-      <rect x={center - bodyWidth / 2} y={bodyTop} width={bodyWidth} height={bodyHeight} fill={color} />
-    </g>
-  );
-}
-
-type VolumeBarProps = { x?: number; y?: number; width?: number; height?: number; payload?: Candle };
-
-function VolumeBar({ x = 0, y = 0, width = 0, height = 0, payload }: VolumeBarProps) {
-  if (!payload) return null;
-  const barWidth = Math.max(width * 0.78, 1);
-  return (
-    <rect
-      className="volume-bar"
-      x={x + (width - barWidth) / 2}
-      y={y}
-      width={barWidth}
-      height={Math.max(height, 1)}
-      fill={payload.close >= payload.open ? "#0d9e6f" : "#e04b45"}
-      fillOpacity={0.45}
-    />
-  );
-}
-
-type CurrentPriceLabelProps = {
-  viewBox?: { x?: number; y?: number; width?: number; height?: number };
-  price: number;
-  time: string;
-};
-
-function CurrentPriceLabel({ viewBox, price, time }: CurrentPriceLabelProps) {
-  const { language } = useLanguage();
-  if (viewBox?.x === undefined || viewBox.y === undefined || viewBox.width === undefined) return null;
-  const x = viewBox.x + viewBox.width + 3;
-  const y = viewBox.y - 17;
-  return (
-    <g className="current-price-label" pointerEvents="none" transform={`translate(${x},${y})`}>
-      <rect width={70} height={34} rx={3} fill="#49627a" />
-      <text x={4} y={13} fill="#fff" fontSize={9} fontWeight={700}>{formatQuote(price, language)}</text>
-      <text x={4} y={26} fill="#fff" fontSize={8}>{time}</text>
-    </g>
-  );
 }
 
 function toMentorTrade(trade: StoredTrade): Trade {
@@ -592,25 +401,5 @@ function TradeButton({ disabled, loading, label, side, onClick }: { disabled: bo
 
 function Metric({ label, value }: { label: string; value: string }) {
   const { t } = useLanguage();
-  return <div className="rounded-md bg-paper px-3 py-2"><p className="text-xs text-ink/75">{t(label)}</p><p className="font-bold">{value}</p></div>;
-}
-
-function CandleTooltip({ active, candle }: { active?: boolean; candle?: Candle }) {
-  const { t, language, formatMoney } = useLanguage();
-  if (!active || !candle) return null;
-  const change = candle.close - candle.open;
-  const changePercent = candle.open === 0 ? 0 : change / candle.open * 100;
-  return (
-    <div className="rounded-md border border-ink/15 bg-white p-3 text-xs shadow-lg" role="tooltip">
-      <p className="mb-2 font-semibold">{candle.time}</p>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
-        <dt>{t("Открытие")}</dt><dd className="text-right font-medium">{formatMoney(candle.open)}</dd>
-        <dt>{t("Максимум")}</dt><dd className="text-right font-medium">{formatMoney(candle.high)}</dd>
-        <dt>{t("Минимум")}</dt><dd className="text-right font-medium">{formatMoney(candle.low)}</dd>
-        <dt>{t("Закрытие")}</dt><dd className="text-right font-medium">{formatMoney(candle.close)}</dd>
-        <dt>{t("Объём")}</dt><dd className="text-right font-medium">{candle.volume.toLocaleString(language === "en" ? "en-US" : "ru-RU")}</dd>
-        <dt>{t("Изменение")}</dt><dd className={`text-right font-semibold ${change >= 0 ? "text-[#08784f]" : "text-[#b23a2c]"}`}>{formatSigned(change, 2, language)} ({formatSigned(changePercent, 2, language)}%)</dd>
-      </dl>
-    </div>
-  );
+  return <div className="rounded-md bg-white px-3 py-2 shadow-sm"><p className="text-xs text-muted">{t(label)}</p><p className="font-bold">{value}</p></div>;
 }

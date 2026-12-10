@@ -40,14 +40,14 @@ export function LessonEditor({ lesson, onCancel, onSaved }: { lesson?: EditableL
         <div className="grid gap-3 sm:grid-cols-3"><Field label="Код урока" value={draft.slug} onChange={slug => setDraft({ ...draft, slug })} /><label className="text-sm font-medium">{t("Порядок")}<input type="number" min={0} max={10000} required value={draft.position} onChange={e => setDraft({ ...draft, position: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-md border border-ink/20 px-3" /></label><label className="text-sm font-medium">{t("Длительность, мин")}<input type="number" min={1} max={240} required value={draft.duration_minutes} onChange={e => setDraft({ ...draft, duration_minutes: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-md border border-ink/20 px-3" /></label></div>
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={draft.published} onChange={e => setDraft({ ...draft, published: e.target.checked })} />{t("Опубликовать для посетителей")}</label>
         <div className="flex gap-2" role="group" aria-label={t("Язык материала")}>{(["ru", "en"] as const).map(value => <button type="button" key={value} aria-pressed={language === value} onClick={() => setLanguage(value)} className={`min-h-11 rounded-md border px-4 font-medium ${language === value ? "border-steel bg-steel text-white" : "border-ink/20 bg-white"}`}>{value === "ru" ? "Русский" : "English"}</button>)}</div>
-        <p className="text-sm text-ink/75">{t("Заполните обе языковые версии перед сохранением.")}</p>
+        <p className="text-sm text-muted">{t("Заполните обе языковые версии перед сохранением.")}</p>
         <div className="grid gap-4 md:grid-cols-2"><Field label="Заголовок" value={material.title} onChange={title => changeMaterial({ title })} /><Field label="Краткое описание" value={material.description} onChange={description => changeMaterial({ description })} /></div>
         <Field label="Цель урока" value={material.goal} multiline onChange={goal => changeMaterial({ goal })} />
         <h3 className="font-bold">{t("Разделы лекции")}</h3>
         {material.sections.map((section, index) => <div key={index} className="space-y-3 rounded-md border border-ink/15 p-4">
           <Field label="Название раздела" value={section.title} onChange={title => changeMaterial({ sections: material.sections.map((s, i) => i === index ? { ...s, title } : s) })} />
           <Field label="Текст раздела" multiline value={section.paragraphs.join("\n\n")} onChange={value => changeMaterial({ sections: material.sections.map((s, i) => i === index ? { ...s, paragraphs: value.split(/\n\s*\n/) } : s) })} />
-          <p className="text-xs text-ink/75">{t("Абзацы разделяйте пустой строкой.")}</p>
+          <p className="text-xs text-muted">{t("Абзацы разделяйте пустой строкой.")}</p>
           <Field label="Ключевые пункты, по одному в строке" multiline required={false} value={section.points?.join("\n") ?? ""} onChange={value => changeMaterial({ sections: material.sections.map((s, i) => i === index ? { ...s, points: value.split("\n") } : s) })} />
           <button type="button" disabled={material.sections.length <= 1} className="min-h-11 text-sm text-coral-deep underline disabled:opacity-40" onClick={() => changeMaterial({ sections: material.sections.filter((_, i) => i !== index) })}>{t("Удалить раздел")}</button>
         </div>)}
@@ -58,7 +58,7 @@ export function LessonEditor({ lesson, onCancel, onSaved }: { lesson?: EditableL
         {material.sources?.map((source, index) => <div key={index} className="grid gap-3 rounded-md border border-ink/15 p-3 sm:grid-cols-2"><Field label="Название источника" value={source.title} onChange={title => changeMaterial({ sources: material.sources?.map((s, i) => i === index ? { ...s, title } : s) })} /><Field label="HTTPS-ссылка" value={source.href} onChange={href => changeMaterial({ sources: material.sources?.map((s, i) => i === index ? { ...s, href } : s) })} /><button type="button" className="min-h-11 text-coral-deep underline" onClick={() => changeMaterial({ sources: material.sources?.filter((_, i) => i !== index) })}>{t("Удалить источник")}</button></div>)}
         <button type="button" className="min-h-11 rounded-md border border-ink/20 px-4" onClick={() => changeMaterial({ sources: [...(material.sources ?? []), { title: "", href: "https://" }] })}>{t("Добавить источник")}</button>
         <h3 className="border-t border-ink/15 pt-5 text-lg font-bold">{t("Тест к модулю")}</h3>
-        <p className="text-sm text-ink/75">{t("В каждом вопросе четыре варианта. Отметьте один правильный; порядок перемешивается у посетителя.")}</p>
+        <p className="text-sm text-muted">{t("В каждом вопросе четыре варианта. Отметьте один правильный; порядок перемешивается у посетителя.")}</p>
         {draft.quiz.map((question, index) => <section key={question.id} className="space-y-3 rounded-md border border-ink/20 p-4">
           <h4 className="font-bold">{t("Вопрос")} {index + 1}</h4>
           <Field label="Текст вопроса" multiline value={question.prompt[language]} onChange={value => changeQuestion(index, { prompt: { ...question.prompt, [language]: value } })} />
@@ -68,7 +68,7 @@ export function LessonEditor({ lesson, onCancel, onSaved }: { lesson?: EditableL
         </section>)}
         <button type="button" disabled={draft.quiz.length >= 20} className="min-h-11 rounded-md border border-ink/20 px-4" onClick={() => setDraft({ ...draft, quiz: [...draft.quiz, emptyQuestion()] })}>{t("Добавить вопрос")}</button>
         {error && <p role="alert" className="text-coral-deep">{t(error)}</p>}
-        <div className="flex flex-wrap gap-3"><button className="min-h-11 rounded-md bg-ink px-5 font-semibold text-white">{t(pending ? "Сохраняем…" : "Сохранить урок")}</button><button type="button" onClick={onCancel} className="min-h-11 rounded-md border border-ink/20 px-5">{t("Отмена")}</button></div>
+        <div className="flex flex-wrap gap-3"><button className="min-h-11 rounded-md bg-accent px-5 font-semibold text-white">{t(pending ? "Сохраняем…" : "Сохранить урок")}</button><button type="button" onClick={onCancel} className="min-h-11 rounded-md border border-ink/20 px-5">{t("Отмена")}</button></div>
       </fieldset>
     </form>
   </section>;
