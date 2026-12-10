@@ -1,6 +1,20 @@
 export type Language = "ru" | "en";
 
 const english: Record<string, string> = {
+  "Автоматически переводить урок и тест при сохранении": "Automatically translate the lesson and quiz when saving",
+  "Язык оригинала": "Original language",
+  "Перевести и проверить": "Translate and review",
+  "Заполните оригинал. Вторая версия, вопросы, варианты и объяснения переведутся автоматически. Существующий перевод будет заменён.": "Complete the original. The other language, questions, choices and explanations will be translated automatically. Any existing translation will be replaced.",
+  "Текст отправляется сервису машинного перевода. Проверьте термины и числа перед публикацией.": "Text is sent to a machine translation service. Check terminology and numbers before publishing.",
+  "Перевод готов. Проверьте текст и сохраните урок.": "Translation ready. Review the text and save the lesson.",
+  "Переводим…": "Translating…",
+  "Не удалось перевести урок.": "Could not translate the lesson.",
+  "Выберите язык оригинала.": "Select the original language.",
+  "Заполните материал и тест на языке оригинала.": "Complete the lesson and quiz in the original language.",
+  "Для автоперевода разделите материал на уроки до 20 000 символов.": "For automatic translation, split the material into lessons of up to 20,000 characters.",
+  "Сервис вернул неполный перевод. Повторите попытку.": "The service returned an incomplete translation. Try again.",
+  "Лимит автоперевода исчерпан. Повторите позже или заполните вторую версию вручную.": "The translation quota is exhausted. Try later or complete the other language manually.",
+  "Автоперевод временно недоступен. Данные не потеряны: повторите попытку или заполните вторую версию вручную.": "Automatic translation is temporarily unavailable. Your input is preserved: try again or complete the other language manually.",
   "Скользящие средние": "Moving averages",
   "Предыдущие свечи": "Previous candles",
   "Следующие свечи": "Next candles",

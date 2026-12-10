@@ -15,19 +15,50 @@ export function LessonEditor({ lesson, onCancel, onSaved }: { lesson?: EditableL
   const [language, setLanguage] = useState<"ru" | "en">("ru");
   const [draft, setDraft] = useState<EditableLesson>(() => lesson ? structuredClone(lesson) : ({ id: "", slug: "", position: 0, duration_minutes: 10, published: false, version: 1, content: { ru: emptyMaterial(), en: emptyMaterial() }, quiz: [emptyQuestion()] }));
   const [pending, setPending] = useState(false);
+  const [autoTranslate, setAutoTranslate] = useState(!lesson);
+  const [sourceLanguage, setSourceLanguage] = useState<"ru" | "en">("ru");
+  const [translating, setTranslating] = useState(false);
+  const [translatedSource, setTranslatedSource] = useState("");
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const material = draft.content[language];
   function changeMaterial(patch: Partial<LessonMaterial>) { setDraft(current => ({ ...current, content: { ...current.content, [language]: { ...current.content[language], ...patch } } })); }
   function changeQuestion(index: number, patch: Partial<EditableQuestion>) { setDraft(current => ({ ...current, quiz: current.quiz.map((q, i) => i === index ? { ...q, ...patch } : q) })); }
+  function cleanDraft() {
+    const clean = structuredClone(draft);
+    for (const language of ["ru", "en"] as const) {
+      clean.content[language].exercise = clean.content[language].exercise.map(s => s.trim()).filter(Boolean);
+      clean.content[language].sections.forEach(s => { s.paragraphs = s.paragraphs.map(p => p.trim()).filter(Boolean); if (s.points) s.points = s.points.map(p => p.trim()).filter(Boolean); });
+    }
+    return clean;
+  }
+  function sourceFingerprint(value: EditableLesson) {
+    return JSON.stringify([sourceLanguage, value.content[sourceLanguage], value.quiz.map(q => [q.id, q.prompt[sourceLanguage], q.explanation[sourceLanguage], q.options.map(o => [o.id, o.text[sourceLanguage]])])]);
+  }
+  async function translateDraft(clean: EditableLesson) {
+    setTranslating(true); setNotice("");
+    try {
+      const { lesson: translated } = await staffRequest("/api/staff/lessons/translate", "POST", { source: sourceLanguage, lesson: clean });
+      setDraft(translated); setTranslatedSource(sourceFingerprint(translated));
+      return translated as EditableLesson;
+    } finally { setTranslating(false); }
+  }
+  async function previewTranslation() {
+    if (pending) return;
+    setPending(true); setError("");
+    try {
+      await translateDraft(cleanDraft());
+      setLanguage(sourceLanguage === "ru" ? "en" : "ru");
+      setNotice("Перевод готов. Проверьте текст и сохраните урок.");
+    } catch (error) { setError(error instanceof Error ? error.message : "Не удалось перевести урок."); }
+    finally { setPending(false); }
+  }
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (pending) return;
     setPending(true); setError("");
     try {
-      const clean = structuredClone(draft);
-      for (const language of ["ru", "en"] as const) {
-        clean.content[language].exercise = clean.content[language].exercise.map(s => s.trim()).filter(Boolean);
-        clean.content[language].sections.forEach(s => { s.paragraphs = s.paragraphs.map(p => p.trim()).filter(Boolean); if (s.points) s.points = s.points.map(p => p.trim()).filter(Boolean); });
-      }
+      let clean = cleanDraft();
+      if (autoTranslate && translatedSource !== sourceFingerprint(clean)) clean = await translateDraft(clean);
       await staffRequest(lesson ? `/api/staff/lessons/${lesson.id}` : "/api/staff/lessons", lesson ? "PUT" : "POST", clean);
       onSaved();
     } catch (error) { setError(error instanceof Error ? error.message : "Не удалось сохранить урок."); }
@@ -35,12 +66,18 @@ export function LessonEditor({ lesson, onCancel, onSaved }: { lesson?: EditableL
   }
   return <section className="panel rounded-lg p-4 sm:p-5">
     <h2 className="mb-4 text-xl font-bold">{t(lesson ? "Редактировать урок" : "Новый урок")}</h2>
-    <form onSubmit={save}>
+    <form onSubmit={save} noValidate={autoTranslate}>
       <fieldset disabled={pending} className="min-w-0 space-y-5">
         <div className="grid gap-3 sm:grid-cols-3"><Field label="Код урока" value={draft.slug} onChange={slug => setDraft({ ...draft, slug })} /><label className="text-sm font-medium">{t("Порядок")}<input type="number" min={0} max={10000} required value={draft.position} onChange={e => setDraft({ ...draft, position: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-md border border-ink/20 px-3" /></label><label className="text-sm font-medium">{t("Длительность, мин")}<input type="number" min={1} max={240} required value={draft.duration_minutes} onChange={e => setDraft({ ...draft, duration_minutes: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-md border border-ink/20 px-3" /></label></div>
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={draft.published} onChange={e => setDraft({ ...draft, published: e.target.checked })} />{t("Опубликовать для посетителей")}</label>
         <div className="flex gap-2" role="group" aria-label={t("Язык материала")}>{(["ru", "en"] as const).map(value => <button type="button" key={value} aria-pressed={language === value} onClick={() => setLanguage(value)} className={`min-h-11 rounded-md border px-4 font-medium ${language === value ? "border-steel bg-steel text-white" : "border-ink/20 bg-white"}`}>{value === "ru" ? "Русский" : "English"}</button>)}</div>
-        <p className="text-sm text-muted">{t("Заполните обе языковые версии перед сохранением.")}</p>
+        <div className="space-y-3 rounded-md bg-paper p-4">
+          <label className="flex min-h-11 items-center gap-2 text-sm font-medium"><input type="checkbox" checked={autoTranslate} onChange={e => setAutoTranslate(e.target.checked)} />{t("Автоматически переводить урок и тест при сохранении")}</label>
+          <div className="flex flex-wrap items-end gap-3"><label className="text-sm font-medium">{t("Язык оригинала")}<select value={sourceLanguage} onChange={e => { const source = e.target.value as "ru" | "en"; setSourceLanguage(source); setLanguage(source); setNotice(""); }} className="mt-1 block min-h-11 rounded-md border border-ink/20 bg-white px-3"><option value="ru">Русский</option><option value="en">English</option></select></label><button type="button" onClick={() => void previewTranslation()} className="min-h-11 rounded-md border border-accent/30 px-4 font-medium text-accent">{t("Перевести и проверить")}</button></div>
+          <p className="text-sm text-muted">{t(autoTranslate ? "Заполните оригинал. Вторая версия, вопросы, варианты и объяснения переведутся автоматически. Существующий перевод будет заменён." : "Заполните обе языковые версии перед сохранением.")}</p>
+          <p className="text-xs text-muted">{t("Текст отправляется сервису машинного перевода. Проверьте термины и числа перед публикацией.")}</p>
+        </div>
+        {notice && <p role="status" className="text-sm text-steel">{t(notice)}</p>}
         <div className="grid gap-4 md:grid-cols-2"><Field label="Заголовок" value={material.title} onChange={title => changeMaterial({ title })} /><Field label="Краткое описание" value={material.description} onChange={description => changeMaterial({ description })} /></div>
         <Field label="Цель урока" value={material.goal} multiline onChange={goal => changeMaterial({ goal })} />
         <h3 className="font-bold">{t("Разделы лекции")}</h3>
@@ -68,7 +105,7 @@ export function LessonEditor({ lesson, onCancel, onSaved }: { lesson?: EditableL
         </section>)}
         <button type="button" disabled={draft.quiz.length >= 20} className="min-h-11 rounded-md border border-ink/20 px-4" onClick={() => setDraft({ ...draft, quiz: [...draft.quiz, emptyQuestion()] })}>{t("Добавить вопрос")}</button>
         {error && <p role="alert" className="text-coral-deep">{t(error)}</p>}
-        <div className="flex flex-wrap gap-3"><button className="min-h-11 rounded-md bg-accent px-5 font-semibold text-white">{t(pending ? "Сохраняем…" : "Сохранить урок")}</button><button type="button" onClick={onCancel} className="min-h-11 rounded-md border border-ink/20 px-5">{t("Отмена")}</button></div>
+        <div className="flex flex-wrap gap-3"><button className="min-h-11 rounded-md bg-accent px-5 font-semibold text-white">{t(translating ? "Переводим…" : pending ? "Сохраняем…" : "Сохранить урок")}</button><button type="button" onClick={onCancel} className="min-h-11 rounded-md border border-ink/20 px-5">{t("Отмена")}</button></div>
       </fieldset>
     </form>
   </section>;
