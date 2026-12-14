@@ -26,5 +26,8 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   const valid = secret && matchesSecret(request.headers.get("authorization"), `Bearer ${secret}`);
-  return valid ? resetDemo() : forbidden();
+  if (!valid) return forbidden();
+  const cleanup = await getSupabaseAdmin().from("contact_messages").delete().lt("expires_at", new Date().toISOString());
+  if (cleanup.error) return errorResponse(cleanup.error);
+  return resetDemo();
 }

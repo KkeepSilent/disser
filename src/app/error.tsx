@@ -1,6 +1,9 @@
 "use client";
+import { useEffect } from "react";
+import { captureClientError } from "@/lib/sentry";
 
-export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => captureClientError(error), [error]);
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 text-center">
       <p className="text-sm font-semibold uppercase tracking-wide text-coral-deep">TradeMind Education</p>

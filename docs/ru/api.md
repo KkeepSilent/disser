@@ -1,95 +1,85 @@
-# HTTP API
+# API
 
-Справочник торговых, учебных и служебных HTTP API. Все торговые суммы вычисляет Postgres.
+Контракт на 14.12.2026. Секреты Supabase браузеру не выдаются, ответы с данными аккаунта — private, no-store.
 
-## Оглавление
-
-- [Доступ и ошибки](#доступ-и-ошибки)
-- [Маршруты](#маршруты)
-- [Live-ответ](#live-ответ)
-- [Примеры](#примеры)
-- [Известные ограничения](#известные-ограничения)
-
-## Доступ и ошибки
-
-Торговые маршруты требуют пользовательскую сессию: без неё 401. Управление пользователями требует сессию главного администратора. Ошибка — объект `{"error":"…"}`. 400 означает валидацию, 401 — отсутствие сессии, 403 — недостаточно прав, 409 — конфликт состояния/цены/капитала, 500 — серверную ошибку, 503 — отсутствующее окружение Supabase. Текущие обработчики: [src/app/api](https://github.com/KkeepSilent/disser/tree/main/src/app/api).
+Содержание: [маршруты](#маршруты), [торговля](#торговля), [обучение](#обучение), [ошибки](#ошибки), [ограничения](#известные-ограничения).
 
 ## Маршруты
 
-| Метод | Путь | Вход | Успех |
+| Метод | Путь | Доступ | Реализация |
 |---|---|---|---|
-| POST | `/api/auth/login` | username, password; обязательны | 200 user + httpOnly-cookie |
-| POST | `/api/auth/logout` | Cookie; проверка Origin | 200; обе сессии отозваны |
-| GET | `/api/auth/me` | Пользовательская cookie | 200 user и balance |
-| GET | `/api/market/live` | Query: scenario_id, необязательный session_id | 200 live-состояние |
-| POST | `/api/market/live` | scenario_id, session_id, action: pause/resume/speed; для speed candle_ticks: 1/3/5/15 | 200 live-состояние |
-| GET | `/api/trades` | Query как у live; scenario_id обязателен | 200 тот же live-ответ |
-| POST | `/api/trades` | scenario_id, session_id, side: buy/sell, quantity, stop_loss или null, expected_price | 201 live-состояние + trade |
-| POST | `/api/trades/:id/close` | scenario_id, session_id | 200 live-состояние + trade |
-| POST | `/api/simulations/restart` | scenario_id, session_id | 200 новый сеанс; старые позиции закрыты |
-| POST | `/api/demo/reset` | Служебная сессия главного администратора | 200 `{ok:true,balance}` |
-| GET | `/api/demo/reset` | Authorization: Bearer CRON_SECRET | 200 `{ok:true,balance}` |
-| GET | `/api/users` | сессия администратора | 200 `{users:[…]}` |
-| POST | `/api/users` | сессия администратора; username, password, role, balance | 201 `{user:…}` |
-| PATCH | `/api/users/:id` | сессия администратора; необязательные username, password, role, balance | 200 `{user:…}` |
-| DELETE | `/api/users/:id` | сессия администратора | 200 `{ok:true}` |
+| POST | `/api/auth/login` | Публичный, 5/min/IP | [route.ts](../../src/app/api/auth/login/route.ts) |
+| POST | `/api/auth/logout` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/auth/logout/route.ts) |
+| GET | `/api/auth/me` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/auth/me/route.ts) |
+| POST, GET, PATCH | `/api/contact` | POST отключён (410); GET/PATCH только admin для прежних обращений | [route.ts](../../src/app/api/contact/route.ts) |
+| POST, GET | `/api/demo/reset` | POST admin; GET Bearer CRON_SECRET | [route.ts](../../src/app/api/demo/reset/route.ts) |
+| GET, POST | `/api/learning/assessment` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/learning/assessment/route.ts) |
+| POST | `/api/learning/remediation` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/learning/remediation/route.ts) |
+| GET | `/api/lessons` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/lessons/route.ts) |
+| POST | `/api/lessons/[id]/attempts` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/lessons/%5Bid%5D/attempts/route.ts) |
+| POST | `/api/lessons/[id]/progress` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/lessons/%5Bid%5D/progress/route.ts) |
+| GET, POST | `/api/market/live` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/market/live/route.ts) |
+| POST | `/api/simulations/restart` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/simulations/restart/route.ts) |
+| GET, POST | `/api/staff/accounts` | Только главный администратор | [route.ts](../../src/app/api/staff/accounts/route.ts) |
+| PATCH | `/api/staff/accounts/[id]` | Только главный администратор | [route.ts](../../src/app/api/staff/accounts/%5Bid%5D/route.ts) |
+| GET | `/api/staff/learning-results` | Только главный администратор | [route.ts](../../src/app/api/staff/learning-results/route.ts) |
+| GET, POST | `/api/staff/lessons` | Сотрудник; отдельные действия admin-only | [route.ts](../../src/app/api/staff/lessons/route.ts) |
+| POST | `/api/staff/lessons/translate` | Сотрудник; отдельные действия admin-only | [route.ts](../../src/app/api/staff/lessons/translate/route.ts) |
+| PUT | `/api/staff/lessons/[id]` | Сотрудник; отдельные действия admin-only | [route.ts](../../src/app/api/staff/lessons/%5Bid%5D/route.ts) |
+| POST | `/api/staff/login` | Публичный вход сотрудника | [route.ts](../../src/app/api/staff/login/route.ts) |
+| POST | `/api/staff/logout` | Сотрудник; отдельные действия admin-only | [route.ts](../../src/app/api/staff/logout/route.ts) |
+| POST | `/api/staff/password` | Сотрудник; отдельные действия admin-only | [route.ts](../../src/app/api/staff/password/route.ts) |
+| POST | `/api/telemetry` | Публичный, same-origin, DSN optional | [route.ts](../../src/app/api/telemetry/route.ts) |
+| GET, POST | `/api/trades` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/trades/route.ts) |
+| POST | `/api/trades/[id]/close` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/trades/%5Bid%5D/close/route.ts) |
+| GET, POST | `/api/users` | Только главный администратор | [route.ts](../../src/app/api/users/route.ts) |
+| PATCH, DELETE | `/api/users/[id]` | Только главный администратор | [route.ts](../../src/app/api/users/%5Bid%5D/route.ts) |
 
-`/api/market/candles` и `/api/simulations/advance` отсутствуют. Пользователь выбирается по сессии в БД; клиентские username/user_id не определяют торговый счёт.
+## Торговля
 
-## Live-ответ
+GET /api/market/live?scenario_id=uptrend-basics и GET /api/trades?scenario_id=... возвращают текущий снимок, историю, баланс и execution_terms одним RPC. Не возвращают seed или будущее. Для инициализации session_id не нужен; последующие изменения передают его.
 
-| Поле | Содержимое |
+```json
+{
+  "scenario_id": "uptrend-basics",
+  "session_id": "UUID из последнего снимка",
+  "side": "buy",
+  "quantity": 0.01,
+  "expected_price": 68000,
+  "stop_loss": 67320,
+  "lesson_id": "UUID только для учебной практики",
+  "entry_reason": "Стоп ниже входа, размер ограничен бюджетом риска."
+}
+```
+
+POST /api/trades → 201 с trade и обновлённым live-состоянием. Числа должны быть JSON numbers, не строками/boolean. Количество ≥0.01, стоп положительный и с правильной стороны, текущая цена не дальше 0,5% от expected_price. Проверяются капитал, комиссия, лимит $50 000 и 10% объёма тика. Для обычной сделки lesson_id можно опустить. Для практики нужны успешный тест, причина ≥10 символов, стоп и риск с издержками ≤3%.
+
+POST /api/trades/{id}/close передаёт scenario_id, session_id и при практике lesson_id. Возвращает баланс и trade с exit_price, fee_exit, gross_pnl, realized_pnl; practice_completed при зачёте. Повторное закрытие не меняет баланс.
+
+POST /api/market/live: action pause/resume/speed; для speed candle_ticks = 1, 3, 5 или 15. POST /api/simulations/restart закрывает старые позиции и создаёт новый путь, сохраняя баланс/журнал.
+
+## Обучение
+
+GET /api/lessons → lessons, progress, remediations, assessments. У закрытых уроков нет лекции и вопросов. У открытых нет correct_option_id и объяснений до ответа.
+
+POST /api/lessons/{id}/attempts: version и answers [{question_id, option_id}]. Ответ: score, total, passed, feedback, remediation. Клиентский score игнорируется. POST /progress отмечает чтение.
+
+GET /api/learning/assessment?kind=pre или post выдаёт неизменяемый снимок из шести вопросов без ключей. POST: kind, answers. Итоговый тест защищён прохождением курса в БД, повторная отправка возвращает сохранённый результат. POST /api/learning/remediation: id, answers; итог вычисляется сервером.
+
+POST /api/contact отключён и возвращает 410 с контактным email. Новые сообщения через сайт не сохраняются. GET доступен только admin для прежних обращений, PATCH {id} помечает обработанным. Прежние сообщения доступны до 30 дней; список ограничен 50 последними. Текущий способ связи — email на /contact.
+
+## Ошибки
+
+| Код | Значение |
 |---|---|
-| session_id, scenario_id | Текущий общий цикл |
-| current_price, current_tick, total_ticks | Цена и прошедший индекс; полный путь отсутствует |
-| forming_candle, closed_candles, candles | Текущая свеча, закрытые свечи и их объединение, максимум 120 |
-| candle_index, total_candles, candle_ticks | Индекс, оценка количества свечей до конца, длительность |
-| trades, open_trades | Журнал сценария после demo_reset_at и открытые позиции |
-| balance | Свежий денежный остаток |
-| paused, status | Пауза; active/completed |
-| market_source, snapshot_at | random и время обработки на сервере |
-| trade, restarted | Изменённая сделка или null; признак создания нового пути |
-
-Числовые SQL-поля могут приходить строками; клиент явно преобразует их перед расчётами. `expected_price` отличается больше чем на 0.5% от цены исполнения → 409. `session_id` другого цикла для изменения состояния → 409. Если путь после сброса нужно инициализировать, ответ содержит `needs_initialization:true`.
-
-## Примеры
-
-```http
-POST /api/trades HTTP/1.1
-Content-Type: application/json
-
-{"scenario_id":"uptrend-basics","session_id":"<uuid>","side":"buy","quantity":0.01,"stop_loss":65000,"expected_price":67000}
-```
-
-```http
-POST /api/market/live HTTP/1.1
-Content-Type: application/json
-
-{"scenario_id":"uptrend-basics","session_id":"<uuid>","action":"speed","candle_ticks":3}
-```
-
-## Обучение и сотрудники
-
-Все ответы — no-store. Изменяющие запросы проверяют Origin. Без сессии сотрудника — 401, недостаточная роль — 403, конфликт версии — 409, лимит входов — 429. Тело ошибки: объект с полем error.
-
-| Метод | Путь | Доступ и назначение |
-|---|---|---|
-| GET | /api/lessons | Опубликованные материалы и вопросы без ответов; прогресс текущего браузера |
-| POST | /api/lessons/:id/progress | Отметка чтения, создание httpOnly-cookie посетителя |
-| POST | /api/lessons/:id/attempts | version, answers: question_id + option_id; оценка и сохранение в БД |
-| POST | /api/staff/login | username + password; сессия сотрудника |
-| POST | /api/staff/logout | Отзыв сессии и cookie |
-| POST | /api/staff/password | Сотрудник меняет свой пароль: currentPassword, newPassword, confirmPassword; новый хэш и отзыв всех его служебных сессий атомарны |
-| GET | /api/staff/accounts | Только администратор; список без хэшей паролей |
-| POST | /api/staff/accounts | Только администратор; создание модератора |
-| PATCH | /api/staff/accounts/:id | Только администратор; disabled: boolean для модератора |
-| GET | /api/staff/lessons | Администратор или модератор; материалы с ключами ответов для редактора |
-| POST | /api/staff/lessons | Администратор или модератор; новый урок |
-| PUT | /api/staff/lessons/:id | Администратор или модератор; полная запись с ожидаемой version |
-
-Описание структуры — [управление обучением](learning-management.md), типы — [learning.ts](https://github.com/KkeepSilent/disser/blob/main/src/lib/learning.ts).
+| 400 | Неверное тело, числа, стоп, ответы или лимит исполнения |
+| 401 | Нет действующей сессии |
+| 403 | Недостаточно прав, закрытый этап или чужой Origin |
+| 404 | Ресурс не найден; старый /api/market/candles удалён |
+| 409 | Конфликт версии, сменившаяся сессия или цена |
+| 429 | 5 попыток входа либо 30 торговых запросов в минутном окне/IP |
+| 500 / 503 | Серверная ошибка / отсутствующая конфигурация БД |
 
 ## Известные ограничения
 
-S8: один RPC реализован; локальные сетевые задержки до Сеула нестабильны, порог 800 мс проверяется отдельно после деплоя рядом с БД. S0: торговый API общий, персональной авторизации нет. [Безопасность](auth.md).
-
+S15/S17: лимиты фиксированными минутными окнами. Валидация реализована TypeScript и Postgres без новой зависимости Zod. Торговый RPC ограничивает запросы к БД; синтаксически отклонённые запросы не выполняют денежную транзакцию. S20: /api/telemetry без DSN отвечает 204 и ничего не отправляет. Полный пример сигнатур — [БД](database.md).

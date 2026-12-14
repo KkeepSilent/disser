@@ -1,9 +1,11 @@
 import { createUserSession, errorResponse } from "@/lib/server/auth";
 import { HttpError, json, sameOrigin, staffError } from "@/lib/server/staff-auth";
+import { enforceRequestLimit } from "@/lib/server/rate-limit";
 
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
+    await enforceRequestLimit(request, "login", 5);
     const body = await request.json();
     const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";

@@ -2,7 +2,10 @@
 
 import { useLanguage } from "@/components/LanguageProvider";
 import { MentorPanel } from "@/components/MentorPanel";
+import { TradingTerms } from "@/components/TradingTerms";
 import { TradingChart } from "@/components/TradingChart";
+import Link from "next/link";
+import { SimulatorLimits } from "@/components/SimulatorLimits";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowDown, ArrowUp, LoaderCircle, PlayCircle } from "lucide-react";
@@ -29,6 +32,9 @@ type StoredTrade = {
   realized_pnl: number | string | null;
   created_at: string;
   closed_at: string | null;
+  fee_entry?: number | string;
+  fee_exit?: number | string;
+  gross_pnl?: number | string | null;
 };
 
 type SimulatorProps = {
@@ -37,6 +43,7 @@ type SimulatorProps = {
   balance: number;
   onBalanceChange: (balance: number) => void;
   onFeedback: (feedback: MentorFeedback[]) => void;
+  practiceLessonId?: string;
 };
 
 type LiveState = {
@@ -56,14 +63,17 @@ type LiveState = {
   balance: number;
   trades: StoredTrade[];
   trade?: StoredTrade;
+  practice_completed?: boolean;
+  execution_terms?: { fee_rate: number; spread_bps: number; max_slippage_bps: number; liquidity_quantity: number; max_notional: number };
 };
 
-export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedback }: SimulatorProps) {
+export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedback, practiceLessonId }: SimulatorProps) {
   const { t, language, formatMoney, formatPercent, formatSignedMoney } = useLanguage();
   const [scenarioId, setScenarioId] = useState(scenarios[0].id);
   const [quantity, setQuantity] = useState("");
   const [quantityEdited, setQuantityEdited] = useState(false);
   const [stopLoss, setStopLoss] = useState("");
+  const [entryReason, setEntryReason] = useState("");
   const [live, setLive] = useState<LiveState | null>(null);
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -93,19 +103,24 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
   const parsedQuantity = Number(quantity);
   const parsedStop = stopLoss.trim() ? Number(stopLoss) : null;
   const notional = parsedQuantity * currentPrice;
+  const estimatedFee = notional * (live?.execution_terms?.fee_rate ?? .001);
+  const estimatedDebit = notional * 1.0015;
+  const liquidityError = live?.execution_terms && Number.isFinite(parsedQuantity) && (parsedQuantity > live.execution_terms.liquidity_quantity || notional > live.execution_terms.max_notional) ? "Превышен учебный лимит ликвидности. Уменьшите количество." : null;
   const chartScale = getChartScale(visibleCandles, currentPrice || 1, openTrades);
   const stopExamples = `${t("Стоп")} Buy: ${formatQuote(currentPrice * 0.98, language)} (${t("ниже входа")}) · ${t("Стоп")} Sell: ${formatQuote(currentPrice * 1.02, language)} (${t("выше входа")})`;
   const quantityError = !quantity.trim() || !Number.isFinite(parsedQuantity) || parsedQuantity < 0.01 || parsedQuantity > 1e9
     ? "Размер позиции должен быть от 0.01 до 1 000 000 000." : null;
-  const fundsError = !quantityError && notional > balance
-    ? `Недостаточно средств: нужно ${formatMoney(notional)}, доступно ${formatMoney(balance)}.` : null;
+  const fundsError = !quantityError && estimatedDebit > balance
+    ? `Недостаточно средств: нужно ${formatMoney(estimatedDebit)}, доступно ${formatMoney(balance)}.` : null;
   const stopValueError = parsedStop !== null && (!Number.isFinite(parsedStop) || parsedStop <= 0)
     ? "Стоп-лосс должен быть положительным числом." : null;
   const buyStopError = parsedStop !== null && !stopValueError && parsedStop >= currentPrice ? "Для Buy стоп-лосс должен быть ниже цены входа." : null;
   const sellStopError = parsedStop !== null && !stopValueError && parsedStop <= currentPrice ? "Для Sell стоп-лосс должен быть выше цены входа." : null;
   const marketFinished = hasSnapshot && live.status === "completed";
-  const tradeDisabled = !hasSnapshot || !connected || loading || pending || closingTradeIds.length > 0 || marketFinished || Boolean(quantityError || fundsError || !userId || stopValueError);
-  const tradeReason = loading ? "Загружаем данные из базы…" : !connected ? "Нет свежих данных. Ожидаем соединения…" : marketFinished ? "Сеанс завершён." : quantityError ?? fundsError;
+  const practiceRisk = balance > 0 && parsedStop !== null ? ((Math.abs(currentPrice - parsedStop) + currentPrice * .0004) * parsedQuantity + Math.round(estimatedFee * 100) / 100 + Math.round(parsedStop * parsedQuantity * .001 * 100) / 100) / balance * 100 : Infinity;
+  const practiceError = practiceLessonId ? entryReason.trim().length < 10 ? "Запишите причину входа: минимум 10 символов." : parsedStop === null ? "Для учебной практики задайте стоп-лосс." : practiceRisk > 3 ? "Учебный риск с издержками выше 3%. Уменьшите количество или расстояние до стопа." : null : null;
+  const tradeDisabled = !hasSnapshot || !connected || loading || pending || closingTradeIds.length > 0 || marketFinished || Boolean(practiceError || quantityError || fundsError || liquidityError || !userId || stopValueError);
+  const tradeReason = loading ? "Загружаем данные из базы…" : !connected ? "Нет свежих данных. Ожидаем соединения…" : marketFinished ? "Сеанс завершён." : quantityError ?? fundsError ?? liquidityError ?? practiceError;
 
   const applyState = useCallback((data: LiveState) => {
     const timestamp = Date.parse(data.snapshot_at);
@@ -137,6 +152,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
       pollController.current = controller;
       try {
         const params = new URLSearchParams({ scenario_id: scenarioId });
+        if (practiceLessonId) params.set("lesson_id", practiceLessonId);
         if (session.current) params.set("session_id", session.current);
         const response = await fetch(`/api/market/live?${params}`, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
         if (response.status === 401) { window.location.replace("/login"); return null; }
@@ -174,14 +190,14 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
       pollController.current?.abort();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [scenarioId, userId, applyState]);
+  }, [scenarioId, userId, applyState, practiceLessonId]);
 
   useEffect(() => {
     if (!hasSnapshot || quantityEdited || currentPrice <= 0) return;
     const decimals = scenario.asset === "BTC" ? 4 : scenario.asset === "ETH" ? 3 : 2;
     const scale = 10 ** decimals;
-    setQuantity(String(Math.max(0.01, Math.floor((balance * 0.05 / currentPrice) * scale) / scale)));
-  }, [balance, currentPrice, hasSnapshot, quantityEdited, scenario.asset]);
+    setQuantity(String(Math.max(0.01, Math.floor(Math.min(balance * 0.05 / currentPrice, live?.execution_terms?.liquidity_quantity ?? Infinity, 49980 / currentPrice) * scale) / scale)));
+  }, [balance, currentPrice, hasSnapshot, quantityEdited, scenario.asset, live?.execution_terms?.liquidity_quantity]);
 
   async function act(url: string, values: Record<string, unknown>, closingId?: string) {
     if (mutation.current || !sessionId) return null;
@@ -193,7 +209,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
     try {
       const response = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scenario_id: scenarioId, session_id: sessionId, ...values })
+        body: JSON.stringify({ scenario_id: scenarioId, session_id: sessionId, lesson_id: practiceLessonId ?? null, entry_reason: entryReason, ...values })
       });
       if (response.status === 401) { window.location.replace("/login"); return null; }
         const data = await response.json();
@@ -232,6 +248,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
 
   return (
     <div className="space-y-5">
+    {practiceLessonId && <section className="panel rounded-lg p-5"><h2 className="text-lg">{t("Практика по уроку")}</h2><p className="mt-2 text-sm text-muted">{t("Критерий: запишите план, задайте стоп, риск не выше 3%, затем закройте позицию.")}</p><label className="mt-3 block text-sm">{t("План учебной сделки")}<textarea minLength={10} maxLength={1000} value={entryReason} onChange={event => setEntryReason(event.target.value)} className="mt-1 w-full rounded-md border border-ink/20 bg-white p-3" /></label>{live?.practice_completed && <p role="status" className="mt-2 text-steel">{t("Практика зачтена. Можно перейти к следующему уроку.")}</p>}<Link className="mt-3 inline-flex min-h-11 items-center text-accent underline" href="/obuchenie">{t("Вернуться к курсу")}</Link></section>}
     <section className="panel min-w-0 rounded-lg p-5">
       <div className="mb-5 flex flex-col justify-between gap-4 md:flex-row md:items-start">
         <div>
@@ -288,15 +305,15 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
               <p className="mt-2 text-xs leading-5 text-muted">{t("Пауза и скорость общие для всех посетителей. Перезапуск закроет открытые позиции.")}</p>
             </>}
           </div>
-          <label className="mb-3 block text-sm font-medium">{t("Размер позиции")}<input className="mt-1 h-10 w-full rounded-md border border-ink/10 px-3 disabled:bg-paper" disabled={loading || pending || marketFinished} min="0.01" onChange={(event) => { setQuantityEdited(true); setQuantity(event.target.value); }} step={scenario.asset === "BTC" ? "0.0001" : scenario.asset === "ETH" ? "0.001" : "0.01"} type="number" value={quantity} />
+          <label className="mb-3 block text-sm font-medium">{t("Размер позиции")}<input className="mt-1 h-10 w-full rounded-md border border-ink/10 px-3 disabled:bg-paper" aria-invalid={hasSnapshot && Boolean(quantityError || fundsError)} aria-describedby={hasSnapshot && (quantityError || fundsError) ? "quantity-error" : undefined} disabled={loading || pending || marketFinished} min="0.01" onChange={(event) => { setQuantityEdited(true); setQuantity(event.target.value); }} step={scenario.asset === "BTC" ? "0.0001" : scenario.asset === "ETH" ? "0.001" : "0.01"} type="number" value={quantity} />
           </label>
-          {(stopValueError || (parsedStop !== null && buyStopError && sellStopError)) && <p className="-mt-2 mb-3 text-xs text-coral-deep">{t(stopValueError ?? "Уровень стоп-лосса должен находиться по правильную сторону цены для выбранной сделки.")}</p>}
-          {hasSnapshot && quantityError && <p className="-mt-2 mb-3 text-xs text-coral-deep">{t(quantityError)}</p>}
-          {hasSnapshot && !quantityError && fundsError && <p className="-mt-2 mb-3 text-xs text-coral-deep">{t(fundsError)}</p>}
+          {(stopValueError || (parsedStop !== null && buyStopError && sellStopError)) && <p id="stop-value-error" className="-mt-2 mb-3 text-xs text-coral-deep">{t(stopValueError ?? "Уровень стоп-лосса должен находиться по правильную сторону цены для выбранной сделки.")}</p>}
+          {hasSnapshot && quantityError && <p id="quantity-error" className="-mt-2 mb-3 text-xs text-coral-deep">{t(quantityError)}</p>}
+          {hasSnapshot && !quantityError && fundsError && <p id="quantity-error" className="-mt-2 mb-3 text-xs text-coral-deep">{t(fundsError)}</p>}
           <div className="mb-4">
             <label className="block text-sm font-medium">
               Stop-loss
-              <input className="mt-1 h-10 w-full rounded-md border border-ink/10 px-3 disabled:bg-paper" aria-describedby="stop-loss-examples" disabled={loading || pending || marketFinished} onChange={(event) => setStopLoss(event.target.value)} placeholder={t("Уровень стоп-лосса")} type="number" value={stopLoss} />
+              <input className="mt-1 h-10 w-full rounded-md border border-ink/10 px-3 disabled:bg-paper" aria-invalid={Boolean(stopValueError)} aria-describedby={`stop-loss-examples${stopValueError ? " stop-value-error" : ""}`} disabled={loading || pending || marketFinished} onChange={(event) => setStopLoss(event.target.value)} placeholder={t("Уровень стоп-лосса")} type="number" value={stopLoss} />
             </label>
             <p id="stop-loss-examples" className="mt-1 text-xs leading-5 text-muted">{hasSnapshot ? stopExamples : ""}</p>
           </div>
@@ -307,10 +324,12 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
               ))}
             </ul>
           )}
+          <TradingTerms />
           <div className="grid grid-cols-2 gap-2">
             <TradeButton disabled={tradeDisabled || Boolean(buyStopError)} loading={pending} label="Buy" side="buy" onClick={() => void openTrade("buy")} />
             <TradeButton disabled={tradeDisabled || Boolean(sellStopError)} loading={pending} label="Sell" side="sell" onClick={() => void openTrade("sell")} />
           </div>
+          {hasSnapshot && !quantityError && <p className="mt-3 text-xs leading-5 text-muted">{t("Комиссия входа")}: ≈ {formatMoney(estimatedFee)} · {t("Спред")}: 0,04%. {t("Проскальзывание")}: 0–0,02%. {t("Лимит количества")}: {live?.execution_terms?.liquidity_quantity.toFixed(4) ?? "—"} {scenario.asset}.</p>}
           {hasSnapshot && (buyStopError || sellStopError) && !stopValueError && <div className="mt-2 space-y-1 text-xs text-coral-deep">{buyStopError && <p>Buy: {t(buyStopError)}</p>}{sellStopError && <p>Sell: {t(sellStopError)}</p>}</div>}
           <p className="mt-2 text-xs leading-5 text-muted">{t("Случайный рынок · демонстрационные данные")}</p>
           {tradeReason && <p className="mt-1 text-xs text-muted">{t(tradeReason)}</p>}
@@ -342,6 +361,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
                 <div className="min-w-0"><dt className="text-muted">{t("Стоп")}</dt><dd className="break-words font-medium tabular-nums">{trade.stop_loss === null ? t("нет") : formatMoney(Number(trade.stop_loss))}</dd></div>
                 <div className="min-w-0"><dt className="text-muted">{t("Риск")}</dt><dd className="font-medium tabular-nums">{formatPercent(Number(trade.risk_percent))}</dd></div>
               </dl>
+              {(Number(trade.fee_entry ?? 0) + Number(trade.fee_exit ?? 0)) > 0 && <p className="text-xs text-muted">{t("Комиссия")}: {formatMoney(Number(trade.fee_entry ?? 0) + Number(trade.fee_exit ?? 0))}{trade.gross_pnl != null && <> · {t("До издержек")}: {formatSignedMoney(Number(trade.gross_pnl))}</>}</p>}
               {trade.status === "open" && <div className="flex justify-end"><button className="min-h-11 rounded-md border border-ink/15 bg-paper px-3 text-xs font-semibold disabled:opacity-60" disabled={pending || closingTradeIds.includes(trade.id)} onClick={() => void closeTrade(trade)} type="button">{closingTradeIds.includes(trade.id) ? t("Обработка…") : t("Закрыть")}</button></div>}
             </li>)}
           </ul>
@@ -355,6 +375,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
         </nav>}
       </section>
     </div>
+    <SimulatorLimits />
     </div>
   );
 }

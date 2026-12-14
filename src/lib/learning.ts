@@ -23,9 +23,11 @@ export type CourseLesson = {
   version: number;
   content: { ru: LessonMaterial; en: LessonMaterial };
   quiz: QuizQuestion[];
+  locked?: boolean;
+  question_count?: number;
 };
 export type EditableLesson = Omit<CourseLesson, "quiz"> & { quiz: EditableQuestion[] };
-export type CourseProgress = { lesson_id: string; read_at: string; score: number | null; total: number | null; passed: boolean };
+export type CourseProgress = { lesson_id: string; read_at: string; score: number | null; total: number | null; passed: boolean; lesson_version?: number; practice_completed_at?: string | null };
 
 export function shuffle<T>(values: readonly T[], random: () => number = Math.random): T[] {
   const result = [...values];

@@ -133,7 +133,12 @@ export function TradingChart({ candles, asset, price, openTrades }: ChartProps) 
     setHoveredTime(inside ? rows[Math.round(range.from + x / range.step)]?.candle?.time ?? null : null);
   };
 
-  return <div ref={root} className="relative h-[400px] min-w-0 overflow-hidden rounded-md bg-white text-ink shadow-sm lg:h-auto lg:min-h-[400px]" role="group" aria-label={`${t("Свечной график")} ${asset}. ${t("Цена")}: ${quote(price)}`} data-testid="trading-chart" data-visible-from={range.from} data-visible-to={range.to} data-candle-spacing={range.step} data-follow-live={range.following}>
+  return <div ref={root} tabIndex={0} aria-describedby={`${syncId}-help`} onKeyDown={event => {
+    if (event.target !== event.currentTarget) return;
+    const actions: Record<string, () => void> = { ArrowLeft: () => move(-5), ArrowRight: () => move(5), "+": () => zoom(4), "=": () => zoom(4), "-": () => zoom(-4), Home: reset };
+    if (actions[event.key]) { event.preventDefault(); actions[event.key](); }
+  }} className="relative h-[400px] min-w-0 overflow-hidden rounded-md bg-white text-ink shadow-sm lg:h-auto lg:min-h-[400px]" role="group" aria-label={`${t("Свечной график")} ${asset}. ${t("Цена")}: ${quote(price)}`} data-testid="trading-chart" data-visible-from={range.from} data-visible-to={range.to} data-candle-spacing={range.step} data-follow-live={range.following}>
+    <p id={`${syncId}-help`} className="sr-only">{t("Стрелки перемещают график, плюс и минус меняют масштаб, Home возвращает к текущей цене.")} {candle && `${t("Открытие")}: ${quote(candle.open)}. ${t("Максимум")}: ${quote(candle.high)}. ${t("Минимум")}: ${quote(candle.low)}. ${t("Закрытие")}: ${quote(candle.close)}.`}</p>
     <div className="absolute inset-0 flex flex-col">
       <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-olive/10 px-3 py-1 text-xs">
         <div className="flex min-w-0 items-center gap-2 font-semibold"><CandlestickChart size={15} className="text-accent" aria-hidden="true" /><span>{asset}/USD</span><span className="hidden font-normal text-steel sm:inline">UTC</span></div>

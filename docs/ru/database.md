@@ -1,6 +1,6 @@
 # База данных
 
-Полная схема — [supabase-schema.sql](https://github.com/KkeepSilent/disser/blob/main/supabase-schema.sql), обновления — [migrations](https://github.com/KkeepSilent/disser/tree/main/supabase/migrations).
+Полная схема — [supabase-schema.sql](../../supabase-schema.sql), обновления — [migrations](https://github.com/KkeepSilent/disser/tree/main/supabase/migrations).
 
 ## Оглавление
 
@@ -58,7 +58,7 @@ erDiagram
 | process_live_session(uuid,uuid,timestamptz) | Блокировка и последовательная обработка пропущенных тиков/стопов |
 | get_live_state(text,text,jsonb,jsonb,numeric,text,uuid,integer,text,numeric,numeric,numeric,uuid) | Один RPC для чтения, pause/resume/speed, buy/sell/close/restart; возвращает только безопасную проекцию состояния |
 
-Имя демо-пользователя берётся из серверного env и передаётся параметром RPC. Не используется `current_setting('app.demo_username')`: настройки соединения не сохраняются между REST-запросами. Отдельный `get_trades_dashboard` не нужен: S8 закрывает тот же `get_live_state`.
+Текущий пользователь определяется в авторизованной обёртке RPC по хэшу токена сессии, а не по DEMO_USERNAME или user_id из тела. Имя из env используется только при целевом демо-сбросе. Отдельный get_trades_dashboard не нужен: S8 закрывает live RPC.
 
 ## Атомарность и доступ
 
@@ -70,7 +70,7 @@ RLS включена. У anon/authenticated нет прямого доступа
 
 Применяйте отсутствующие файлы по имени. Обновление S12 завершает старые active-сессии и закрывает их позиции по последнему close сохранённого снимка, не удаляя историю. Затем добавляет live-функции. Последующие миграции уточняют ссылку на balance и расчёт индексов/общего числа свечей после смены скорости. Полная схема уже содержит исправленную функцию.
 
-[SQL-проверка](https://github.com/KkeepSilent/disser/blob/main/supabase/tests/live-market.sql) создаёт изолированного тестового пользователя внутри транзакции и завершает её rollback. Проверяет пропущенный стоп, деньги, валидацию, свежесть, рестарт, паузу, группировку свечей, конец пути и закрытый RPC.
+[SQL-проверка](../../supabase/tests/live-market.sql) создаёт изолированного тестового пользователя внутри транзакции и завершает её rollback. Проверяет пропущенный стоп, деньги, валидацию, свежесть, рестарт, паузу, группировку свечей, конец пути и закрытый RPC.
 
 ## Таблицы обучения и сотрудников
 
@@ -93,3 +93,70 @@ login_app_session проверяет bcrypt и создаёт сессию. get_
 
 S13: app_sessions используется для входа пользователей. В существующем проекте могут остаться исторические users/lessons/learning_modules/user_progress/ai_feedback; свежая схема их не создаёт. S12: пути конечные, автоматического фонового обработчика нет. [Развёртывание](deployment.md).
 
+
+
+## Схема S14–S30 на 14 декабря 2026
+
+Содержание: [таблицы](#новые-таблицы), [функции](#сигнатуры-функций), [миграции](#миграции-и-права).
+
+### Новые таблицы
+
+| Таблица/поля | Назначение |
+|---|---|
+| request_rate_limits | SHA-256 ключ адреса/области, окно и число запросов |
+| contact_messages | Форма связи, processed, expires_at (30 дней) |
+| course_identity_claims | Однократный перенос старого браузерного прогресса |
+| course_progress.practice_completed_at | Зачёт практики текущей версии |
+| course_remediation | Снимки адаптивных заданий, ответы и оценка |
+| learning_assessments | pre/post, шесть вопросов, ответы, результат и метрики |
+| trades.lesson_id / lesson_version / entry_reason | Связь сделки с учебной практикой |
+| trades.execution_model / quoted_entry_price / quoted_exit_price | Версия исполнения и средние цены до издержек |
+| trades.fee_entry / fee_exit / gross_pnl / spread_bps / slippage_*_bps | Издержки и валовой результат |
+
+### Сигнатуры функций
+
+Справочник объявлений из полного SQL; повторные CREATE OR REPLACE сведены к последнему объявлению. Внутренние функции не являются публичным API.
+
+| Функция | Параметры |
+|---|---|
+| `set_app_user_password` | `p_username text, p_password text, p_balance numeric default 0, p_role text default 'user'` |
+| `authenticate_app_user` | `p_username text, p_password text` |
+| `create_app_user` | `p_username text, p_password text, p_balance numeric, p_role text` |
+| `update_app_user` | `p_user_id uuid, p_username text default null, p_password text default null, p_balance numeric default null, p_role text default null` |
+| `place_trade` | `p_user_id uuid, p_session_id uuid, p_scenario_id text, p_asset text, p_side text, p_entry numeric, p_quantity numeric, p_stop numeric, p_candle_index integer` |
+| `advance_simulation_session` | `p_user_id uuid, p_session_id uuid, p_last_candle_index integer` |
+| `restart_simulation_session` | `p_user_id uuid, p_session_id uuid, p_candles jsonb, p_market_source text` |
+| `close_trade` | `p_user_id uuid,p_trade_id uuid,p_exit numeric` |
+| `advance_simulation_session_atomic` | `p_user_id uuid, p_session_id uuid` |
+| `reset_demo_account` | `p_user_id uuid, p_balance numeric` |
+| `live_tick` | `p_session public.simulation_sessions, p_now timestamptz` |
+| `process_live_session` | `p_user_id uuid, p_session_id uuid, p_now timestamptz` |
+| `get_live_state` | `p_username text, p_scenario_id text, p_prices jsonb default null, p_volumes jsonb default null, p_initial_balance numeric default 25000, p_action text default 'get', p_session_id uuid default null, p_candle_ticks integer default null, p_asset text default null, p_quantity numeric default null, p_stop numeric default null, p_expected_price numeric default null, p_trade_id uuid default null` |
+| `staff_login_guard` | `p_key_hash text` |
+| `valid_course_quiz` | `p_quiz jsonb` |
+| `submit_course_quiz` | `p_learner_hash text,p_lesson_id uuid,p_version integer,p_answers jsonb` |
+| `login_app_session` | `p_username text,p_password text,p_token_hash text,p_source_hash text` |
+| `get_app_session` | `p_token_hash text,p_renew boolean default false` |
+| `get_authenticated_live_state` | `p_token_hash text,p_scenario_id text,p_prices jsonb default null,p_volumes jsonb default null, p_action text default 'get',p_session_id uuid default null,p_candle_ticks integer default null, p_asset text default null,p_quantity numeric default null,p_stop numeric default null, p_expected_price numeric default null,p_trade_id uuid default null,p_rate_key text default null` |
+| `logout_app_sessions` | `p_app_token_hash text,p_staff_token_hash text` |
+| `create_staff_session` | `p_staff_id uuid, p_password_hash text, p_token_hash text` |
+| `change_staff_password` | `p_token_hash text, p_expected_hash text, p_new_hash text` |
+| `take_request_slot` | `p_key text,p_limit integer,p_seconds integer default 60` |
+| `claim_course_progress` | `p_user_id uuid,p_legacy_hash text` |
+| `can_access_course_lesson` | `p_user_id uuid,p_lesson_id uuid` |
+| `invalidate_course_practice` | `` |
+| `get_learning_live_state` | `p_token_hash text,p_scenario_id text,p_prices jsonb default null,p_volumes jsonb default null, p_action text default 'get',p_session_id uuid default null,p_candle_ticks integer default null, p_asset text default null,p_quantity numeric default null,p_stop numeric default null, p_expected_price numeric default null,p_trade_id uuid default null,p_rate_key text default null, p_lesson_id uuid default null,p_entry_reason text default null` |
+| `grade_learning_answers` | `p_quiz jsonb,p_answers jsonb` |
+| `submit_course_remediation` | `p_user_id uuid,p_id uuid,p_answers jsonb` |
+| `get_learning_assessment` | `p_user_id uuid,p_kind text,p_questions jsonb` |
+| `submit_learning_assessment` | `p_user_id uuid,p_kind text,p_answers jsonb` |
+
+get_authenticated_live_state_core — переименованная базовая авторизованная функция; get_learning_live_state оборачивает её проверками курса. place_trade — прежний сценарный механизм; активные сделки выполняет get_live_state через обёртки.
+
+### Миграции и права
+
+Новая БД: полный supabase-schema.sql, затем seed-editor и seed-learning. Действующая БД: только отсутствующие файлы supabase/migrations по возрастанию timestamp. Шесть миграций 20261214 применены к подключённому проекту; не применять их повторно после полного файла схемы.
+
+Новые таблицы имеют RLS без anon/authenticated-политик. SECURITY DEFINER функции с пустым search_path, EXECUTE отозван у PUBLIC/anon/authenticated и выдан service_role; проверки пользователя выполняются в SQL/Route Handler. Не открывайте таблицы анонимному ключу для исправления 401.
+
+S28: старые сделки помечены legacy, им не начисляются новые комиссии задним числом. Сброс/удаление пользователя каскадно удаляет его связанные записи согласно FK; наследуемые course_progress/course_attempts используют хэш и требуют отдельной целевой очистки. S30: публичные ответы не содержат ключей оценки.

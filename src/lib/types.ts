@@ -39,6 +39,7 @@ export type MentorFeedback = {
   title: string;
   message: string;
   riskScore: number;
+  lessonSlug?: string;
 };
 
 export type Lesson = {

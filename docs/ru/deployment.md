@@ -28,18 +28,18 @@ Next.js работает на Vercel serverless, состояние рынка �
 | Cron | GET /api/demo/reset, 0 5 * * *, UTC |
 | Секреты | .env.local локально; Vercel Environment Variables в Production |
 
-[vercel.json](https://github.com/KkeepSilent/disser/blob/main/vercel.json) сохраняет cron и регион. [.vercelignore](https://github.com/KkeepSilent/disser/blob/main/.vercelignore) исключает env, node_modules, .next, внутренние ТЗ. GitHub-репозиторий может быть приватным. Ключи и env-файлы не коммитьте.
+[vercel.json](../../vercel.json) сохраняет cron и регион. [.vercelignore](../../.vercelignore) исключает env, node_modules, .next, внутренние ТЗ. GitHub-репозиторий может быть приватным. Ключи и env-файлы не коммитьте.
 
 ## Деплой
 
-1. Проверьте lint, typecheck, build и [тест генератора](https://github.com/KkeepSilent/disser/blob/main/scripts/price-path.test.mjs).
+1. Проверьте lint, typecheck, build и [тест генератора](../../scripts/price-path.test.mjs).
 2. Примените отсутствующие миграции в Supabase. Полную схему не используйте как обычную миграцию действующей БД.
 3. Опубликуйте изменения через GitHub Desktop; импортируйте репозиторий в Vercel с корнем `.`.
 4. Укажите серверные env из [getting-started](getting-started.md#окружение). Не добавляйте NEXT_PUBLIC_ к secret/service-role/admin/cron ключам.
 5. Выполните Deploy. Изменение env требует новой сборки/деплоя.
 6. Проверьте Production; Preview не должен быть направлен на чужой реальный счёт.
 
-Заголовки nosniff, DENY, strict-origin-when-cross-origin и Permissions-Policy задаёт [next.config.ts](https://github.com/KkeepSilent/disser/blob/main/next.config.ts). Секреты используют модули с `server-only`.
+Заголовки nosniff, DENY, strict-origin-when-cross-origin и Permissions-Policy задаёт [next.config.ts](../../next.config.ts). Секреты используют модули с `server-only`.
 
 ## Проверка
 
@@ -62,3 +62,44 @@ S13/S12.11: без входа симулятор и торговые API нед�
 
 S8: локальная сеть до Сеула даёт нестабильные задержки; один RPC не гарантирует 800 мс на любой сети. Регион icn1 уменьшает расстояние Vercel→БД, итог измеряется после деплоя. S12: постоянное исполнение стопов при полном отсутствии запросов потребует отдельного фонового сервиса.
 
+
+
+## Выкатка S14–S34
+
+Содержание: [порядок](#порядок-выкатки), [мониторинг](#мониторинг), [проверка](#smoke-проверка).
+
+### Порядок выкатки
+
+1. Проверить локально lint, typecheck, build и интеграционные сценарии.
+2. На целевой БД применить только отсутствующие миграции 20261214 по порядку; подключённая в этой работе БД уже обновлена.
+3. В Vercel задать серверные SUPABASE_URL/SUPABASE_SECRET_KEY. SITE_URL — Production HTTPS домен либо пусто (автодомен Vercel), не localhost.
+4. CRON_SECRET включит существующий ежедневный cron 0 5 * * * (05:00 UTC). Он сбрасывает целевой демо-счёт и очищает просроченные контактные сообщения. Вручную для smoke-теста сброс не выполнять.
+5. Добавить SENTRY_DSN при необходимости мониторинга. Переменные окружения меняют только новый деплой: выполнить Redeploy.
+
+### Мониторинг
+
+Без новых зависимостей реализована минимальная отправка Sentry Envelope: серверные исключения, клиентские error/unhandledrejection и границы рендера через /api/telemetry. Cookies, формы и заголовки не отправляются; сообщения обрезаются, очевидные email/секреты маскируются. Это не полный SDK: нет трассировки, replay, sourcemaps и гарантированного захвата всех обработанных ошибок. DSN сейчас не задан, фактическая доставка не проверена.
+
+PWA регистрирует service worker и позволяет установку при поддержке браузера. Кэшируются только offline-страница и иконки; приватные страницы, API, баланс и сделки не кэшируются. Без сети показан понятный экран, торговля недоступна.
+
+### Smoke-проверка
+
+| Проверка | Ожидание |
+|---|---|
+| /demo, /privacy, /terms, /cookies, /contact, /data-sources | Доступны без сессии |
+| / и /simulator без сессии | Переход на форму входа |
+| /api/trades, /api/lessons без сессии | 401 |
+| edu/123 | Существующий баланс, 5 сделок/страницу, одинаковая шапка двух страниц |
+| /admin | Только отдельная служебная сессия, модератор без управления аккаунтами/CSV |
+| Новый учебный аккаунт | Начальная оценка, последовательные этапы, итоговая оценка |
+| manifest.json, icons/icon-192.png, icons/icon-512.png, sw.js | 200 |
+
+S8/S19/S20: Production p95 ≤800 мс, Lighthouse 100 и получение тестового события Sentry требуют отдельного замера после выкладки. Регион icn1 соответствует текущей БД Seoul. На Vercel нет постоянного процесса; стопы проверяет запросный catch-up.
+
+### Публичные документы и контакт (14.12.2026)
+
+Условия, конфиденциальность и cookie доступны на `/terms`, `/privacy` и `/cookies` на русском и английском языках. Контакт автора — [pmm2002a@gmail.com](mailto:pmm2002a@gmail.com). На `/contact` осталась только связь по почте: форма удалена, её POST API возвращает 410 и не сохраняет новые обращения.
+
+Содержимое находится в [legal-content.ts](../../src/lib/legal-content.ts), адрес — в [public-contact.ts](../../src/lib/public-contact.ts). Ориентиры по структуре: [соглашение Astana Hub](https://astanahub.com/ru/term_of_use/), [конфиденциальность](https://astanahub.com/ru/privacy_policy/) и [cookie](https://astanahub.com/ru/cookie-policy/); сведения адаптированы к функциям TradeMind. Юридическое лицо, адрес и юрисдикция автора не заданы и из примеров не переносились.
+
+Кнопка установки из подвала удалена. Регистрация service worker и манифест сохранены: браузерный offline-экран работает независимо от наличия этой кнопки.

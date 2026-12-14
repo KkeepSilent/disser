@@ -1,5 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { AdaptiveReview } from "@/components/AdaptiveReview";
+import type { Remediation } from "@/lib/remediation";
+import type { AssessmentSummary } from "@/lib/assessment";
+import { AssessmentPanel } from "@/components/AssessmentPanel";
 import { BookOpen, ArrowUpRight } from "lucide-react";
 import { LessonDialog } from "@/components/LessonDialog";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -9,12 +14,15 @@ export function CourseLessonList() {
   const { language, t } = useLanguage();
   const [lessons, setLessons] = useState<CourseLesson[]>([]);
   const [progress, setProgress] = useState<CourseProgress[]>([]);
+  const [remediations, setRemediations] = useState<Remediation[]>([]);
+  const [assessments, setAssessments] = useState<AssessmentSummary[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedLesson = lessons.find(lesson => lesson.id === selectedId);
   const selectedMaterial = selectedLesson?.content[language];
+  const completed = lessons.filter(lesson => progress.some(item => item.lesson_id === lesson.id && item.passed && item.practice_completed_at)).length;
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError("");
@@ -22,6 +30,11 @@ export function CourseLessonList() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       setLessons(data.lessons);
+      const requested = new URLSearchParams(window.location.search).get("lesson");
+      const linked = data.lessons.find((lesson: CourseLesson) => lesson.slug === requested || lesson.id === requested);
+      if (linked && !linked.locked) setSelectedId(linked.id);
+      setRemediations(data.remediations ?? []);
+      setAssessments(data.assessments ?? []);
       setProgress(data.progress.filter((p: CourseProgress & { lesson_version: number }) => data.lessons.some((l: CourseLesson) => l.id === p.lesson_id && l.version === p.lesson_version)));
     }).catch(error => { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Не удалось загрузить уроки."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -35,6 +48,8 @@ export function CourseLessonList() {
   }
   return <section className="panel min-w-0 rounded-lg p-4 sm:p-5">
     <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">{t("Учебный маршрут")}</h2><p className="text-sm text-muted">{t("Изучите материал и проверьте себя.")}</p></div><BookOpen className="text-steel" size={22} /></div>
+    {!loading && lessons.length > 0 && <div className="mb-5"><p className="mb-2 text-sm text-muted">{t("Завершено этапов")}: {completed} / {lessons.length}. {t("Урок → тест → практика → следующий этап.")}</p><progress aria-label={t("Прогресс курса")} value={completed} max={lessons.length} className="h-2 w-full accent-accent" /></div>}
+    {!loading && <AssessmentPanel summaries={assessments} canFinal={lessons.length > 0 && completed === lessons.length} onComplete={() => setRetry(value => value + 1)} />}
     {loading && <p role="status" className="py-5 text-muted">{t("Загружаем уроки…")}</p>}
     {error && <div role="alert" className="mb-4 rounded-md bg-coral/10 p-3 text-sm text-coral-deep">{t(error)} <button type="button" onClick={() => setRetry(n => n + 1)} className="underline">{t("Повторить")}</button></div>}
     {!loading && !error && !lessons.length && <p>{t("Уроки скоро появятся.")}</p>}
@@ -42,10 +57,10 @@ export function CourseLessonList() {
       {lessons.map((lesson, index) => {
         const material = lesson.content[language];
         const saved = progress.find(p => p.lesson_id === lesson.id);
-        return <button type="button" key={`${lesson.id}:${lesson.version}`} aria-haspopup="dialog" aria-label={`${t("Открыть урок")}: ${material.title}`} onClick={() => { setSelectedId(lesson.id); void markRead(lesson); }} className="notebook-sheet notebook-card min-w-0 rounded-md text-left transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+        return <button type="button" disabled={lesson.locked} key={`${lesson.id}:${lesson.version}`} aria-haspopup="dialog" aria-label={`${t(lesson.locked ? "Заблокирован" : "Открыть урок")}: ${material.title}`} onClick={() => { setSelectedId(lesson.id); void markRead(lesson); }} className="notebook-sheet notebook-card min-w-0 rounded-md text-left transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed">
             <span className="flex items-start justify-between gap-3"><span><span className="block text-xs font-semibold uppercase tracking-wide text-olive">{t("Модуль")} {index + 1} · {lesson.duration_minutes} {t("мин")}</span><span className="mt-1 block font-display text-lg font-semibold">{material.title}</span></span><ArrowUpRight size={18} aria-hidden="true" className="shrink-0 text-accent" /></span>
             <p className="mt-2 text-sm leading-5 text-muted">{material.description}</p>
-            <p className="mt-2 text-xs font-semibold text-steel">{saved?.score !== null && saved?.score !== undefined ? `${t("Результат теста")}: ${saved.score}/${saved.total}` : `${lesson.quiz.length} · ${t("Вопросы для самопроверки")}`}</p>
+            <p className="mt-2 text-xs font-semibold text-steel">{lesson.locked ? t(assessments.some(item => item.kind === "pre" && item.completed_at) ? "Сначала завершите предыдущий урок: тест и практику." : "Сначала пройдите начальный тест.") : saved?.practice_completed_at ? t("Этап завершён") : saved?.score !== null && saved?.score !== undefined ? `${t("Результат теста")}: ${saved.score}/${saved.total} · ${t("Далее — практика")}` : `${lesson.question_count ?? lesson.quiz.length} · ${t("Вопросы для самопроверки")}`}</p>
         </button>;
       })}
     </div>
@@ -54,15 +69,16 @@ export function CourseLessonList() {
         <p className="rounded-md bg-paper p-3 font-medium">{selectedMaterial.goal}</p>
         {selectedMaterial.sections.map((section, i) => <section key={i}><h4 className="mb-2 font-bold">{section.title}</h4><div className="space-y-2 text-ink/80">{section.paragraphs.map((p, i) => <p key={i}>{p}</p>)}</div>{section.points && <ul className="mt-2 list-disc pl-5">{section.points.map((p, i) => <li key={i}>{p}</li>)}</ul>}</section>)}
         <section className="rounded-md bg-paper p-3"><h4 className="font-bold">{t("Учебный пример")}</h4><p>{selectedMaterial.example}</p></section>
-        <section><h4 className="font-bold">{t("Практика в симуляторе")}</h4><ol className="list-decimal space-y-1 pl-5">{selectedMaterial.exercise.map((step, i) => <li key={i}>{step}</li>)}</ol></section>
         {selectedMaterial.sources?.length ? <section><h4 className="font-bold">{t("Источники и дополнительное чтение")}</h4>{selectedMaterial.sources.map(source => <p key={source.href}><a className="text-steel underline" href={source.href} target="_blank" rel="noreferrer">{source.title}</a></p>)}</section> : null}
       </div>
-      <LessonQuiz lesson={selectedLesson} saved={progress.find(p => p.lesson_id === selectedLesson.id)} onResult={result => setProgress(current => [...current.filter(p => p.lesson_id !== selectedLesson.id), { lesson_id: selectedLesson.id, read_at: new Date().toISOString(), ...result }])} />
+      <LessonQuiz lesson={selectedLesson} saved={progress.find(p => p.lesson_id === selectedLesson.id)} onResult={result => { setProgress(current => [...current.filter(p => p.lesson_id !== selectedLesson.id), { ...current.find(p => p.lesson_id === selectedLesson.id), lesson_id: selectedLesson.id, lesson_version: selectedLesson.version, read_at: new Date().toISOString(), ...result }]); setRemediations(current => [...current.filter(task => task.lesson_id !== selectedLesson.id), ...(result.remediation ? [result.remediation] : [])]); }} />
+      {remediations.find(task => task.lesson_id === selectedLesson.id) && <AdaptiveReview key={remediations.find(task => task.lesson_id === selectedLesson.id)!.id} task={remediations.find(task => task.lesson_id === selectedLesson.id)!} />}
+      {progress.find(p => p.lesson_id === selectedLesson.id)?.passed ? <section className="rounded-md bg-paper p-4"><h4 className="font-bold">{t("Практика в симуляторе")}</h4><ol className="my-3 list-decimal space-y-1 pl-5">{selectedMaterial.exercise.map((step, i) => <li key={i}>{step}</li>)}</ol><p className="mb-3">{t("Критерий: запишите план, задайте стоп, риск не выше 3%, затем закройте позицию.")}</p><Link className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-white" href={`/?lesson=${selectedLesson.id}`}>{t("Перейти к практике")}</Link></section> : <p className="text-sm text-muted">{t("Практика откроется после успешного теста.")}</p>}
     </LessonDialog>}
   </section>;
 }
 
-type QuizResult = { score: number; total: number; passed: boolean; feedback: { question_id: string; correct: boolean; correct_option_id: string; explanation: LocalizedText }[] };
+type QuizResult = { score: number; total: number; passed: boolean; feedback: { question_id: string; correct: boolean; correct_option_id: string; explanation: LocalizedText }[]; remediation?: Remediation | null };
 function LessonQuiz({ lesson, saved, onResult }: { lesson: CourseLesson; saved?: CourseProgress; onResult: (result: QuizResult) => void }) {
   const { language, t } = useLanguage();
   const [questions, setQuestions] = useState(() => shuffle(lesson.quiz).map(q => ({ ...q, options: shuffle(q.options) })));

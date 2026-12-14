@@ -1160,3 +1160,417 @@ revoke all on function public.create_staff_session(uuid,text,text) from public,a
 revoke all on function public.change_staff_password(text,text,text) from public,anon,authenticated;
 grant execute on function public.create_staff_session(uuid,text,text) to service_role;
 grant execute on function public.change_staff_password(text,text,text) to service_role;
+create table public.request_rate_limits (
+  key_hash text primary key,
+  window_started_at timestamptz not null,
+  hits integer not null check (hits > 0)
+);
+alter table public.request_rate_limits enable row level security;
+revoke all on public.request_rate_limits from public,anon,authenticated;
+grant all on public.request_rate_limits to service_role;
+create function public.take_request_slot(p_key text,p_limit integer,p_seconds integer default 60)
+returns boolean language plpgsql security invoker set search_path='' as $$
+declare hits integer;
+begin
+  if p_limit not between 1 and 1000 or p_seconds not between 1 and 3600 or length(p_key)>128 then raise exception 'invalid rate limit'; end if;
+  delete from public.request_rate_limits where window_started_at < now()-interval '1 day';
+  insert into public.request_rate_limits as limits(key_hash,window_started_at,hits)
+  values(p_key,clock_timestamp(),1)
+  on conflict(key_hash) do update set
+    hits=case when limits.window_started_at <= clock_timestamp()-make_interval(secs=>p_seconds) then 1 else limits.hits+1 end,
+    window_started_at=case when limits.window_started_at <= clock_timestamp()-make_interval(secs=>p_seconds) then clock_timestamp() else limits.window_started_at end
+  returning limits.hits into hits;
+  return hits<=p_limit;
+end $$;
+revoke all on function public.take_request_slot(text,integer,integer) from public,anon,authenticated;
+grant execute on function public.take_request_slot(text,integer,integer) to service_role;
+alter function public.get_authenticated_live_state(text,text,jsonb,jsonb,text,uuid,integer,text,numeric,numeric,numeric,uuid) rename to get_authenticated_live_state_core;
+create function public.get_authenticated_live_state(
+  p_token_hash text,p_scenario_id text,p_prices jsonb default null,p_volumes jsonb default null,
+  p_action text default 'get',p_session_id uuid default null,p_candle_ticks integer default null,
+  p_asset text default null,p_quantity numeric default null,p_stop numeric default null,
+  p_expected_price numeric default null,p_trade_id uuid default null,p_rate_key text default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare result jsonb;
+begin
+  if p_rate_key is not null and not public.take_request_slot('trades:'||p_rate_key,30,60) then
+    return jsonb_build_object('api_error','Слишком много запросов. Повторите через минуту.','api_status',429);
+  end if;
+  begin
+    result:=public.get_authenticated_live_state_core(p_token_hash,p_scenario_id,p_prices,p_volumes,p_action,p_session_id,p_candle_ticks,p_asset,p_quantity,p_stop,p_expected_price,p_trade_id);
+    return result;
+  exception when others then
+    return jsonb_build_object('api_error',sqlerrm,'api_code',sqlstate,'api_status',case when sqlstate='P0401' then 401 when sqlstate in ('P0409','40001','P0002') then 409 else 400 end);
+  end;
+end $$;
+revoke all on function public.get_authenticated_live_state(text,text,jsonb,jsonb,text,uuid,integer,text,numeric,numeric,numeric,uuid,text) from public,anon,authenticated;
+grant execute on function public.get_authenticated_live_state(text,text,jsonb,jsonb,text,uuid,integer,text,numeric,numeric,numeric,uuid,text) to service_role;
+
+create table public.contact_messages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check(length(name) between 2 and 80),
+  email text not null check(length(email) between 3 and 254),
+  message text not null check(length(message) between 20 and 5000),
+  processed boolean not null default false,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now()+interval '30 days'
+);
+create index contact_messages_created_idx on public.contact_messages(created_at desc);
+alter table public.contact_messages enable row level security;
+revoke all on public.contact_messages from public,anon,authenticated;
+grant all on public.contact_messages to service_role;
+
+alter table public.course_progress add column practice_completed_at timestamptz;
+alter table public.trades add column lesson_id uuid references public.course_lessons(id) on delete set null;
+alter table public.trades add column lesson_version integer;
+alter table public.trades add column entry_reason text check(length(entry_reason)<=1000);
+create index trades_lesson_user_idx on public.trades(user_id,lesson_id) where lesson_id is not null;
+create table public.course_identity_claims (
+  legacy_hash text primary key check(legacy_hash ~ '^[a-f0-9]{64}$'),
+  user_id uuid not null references public.app_users(id) on delete cascade
+);
+alter table public.course_identity_claims enable row level security;
+revoke all on public.course_identity_claims from public,anon,authenticated;
+grant all on public.course_identity_claims to service_role;
+create function public.claim_course_progress(p_user_id uuid,p_legacy_hash text)
+returns void language plpgsql security invoker set search_path='' as $$
+declare owner uuid; target text;
+begin
+  insert into public.course_identity_claims values(p_legacy_hash,p_user_id) on conflict do nothing;
+  select user_id into owner from public.course_identity_claims where legacy_hash=p_legacy_hash;
+  if owner<>p_user_id then return; end if;
+  target:=encode(extensions.digest('user:'||p_user_id::text,'sha256'),'hex');
+  insert into public.course_progress(learner_hash,lesson_id,lesson_version,read_at,score,total,passed)
+    select target,lesson_id,lesson_version,read_at,score,total,passed from public.course_progress where learner_hash=p_legacy_hash
+    on conflict(learner_hash,lesson_id) do nothing;
+end $$;
+create function public.can_access_course_lesson(p_user_id uuid,p_lesson_id uuid)
+returns boolean language sql stable security invoker set search_path='' as $$
+  select exists(select 1 from public.course_lessons target where target.id=p_lesson_id and target.published and not exists(
+    select 1 from public.course_lessons earlier left join public.course_progress progress on
+      progress.lesson_id=earlier.id and progress.learner_hash=encode(extensions.digest('user:'||p_user_id::text,'sha256'),'hex')
+    where earlier.published and (earlier.position,earlier.slug)<(target.position,target.slug)
+      and (progress.lesson_version is distinct from earlier.version or progress.passed is distinct from true or progress.practice_completed_at is null)
+  ));
+$$;
+create function public.invalidate_course_practice() returns trigger language plpgsql set search_path='' as $$
+begin
+  if new.lesson_version is distinct from old.lesson_version or not new.passed then new.practice_completed_at:=null; end if;
+  return new;
+end $$;
+create trigger course_practice_version before update on public.course_progress for each row execute function public.invalidate_course_practice();
+create function public.get_learning_live_state(
+  p_token_hash text,p_scenario_id text,p_prices jsonb default null,p_volumes jsonb default null,
+  p_action text default 'get',p_session_id uuid default null,p_candle_ticks integer default null,
+  p_asset text default null,p_quantity numeric default null,p_stop numeric default null,
+  p_expected_price numeric default null,p_trade_id uuid default null,p_rate_key text default null,
+  p_lesson_id uuid default null,p_entry_reason text default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare result jsonb; uid uuid; learner text; lesson public.course_lessons%rowtype;
+begin
+  select user_id into uid from public.app_sessions where token_hash=p_token_hash and expires_at>now();
+  if not found then raise exception 'Требуется вход в систему.' using errcode='P0401'; end if;
+  learner:=encode(extensions.digest('user:'||uid::text,'sha256'),'hex');
+  if p_action in ('buy','sell') and p_lesson_id is not null then
+    select * into lesson from public.course_lessons where id=p_lesson_id for share;
+    if not public.can_access_course_lesson(uid,p_lesson_id) or not exists(select 1 from public.course_progress where learner_hash=learner and lesson_id=p_lesson_id and lesson_version=lesson.version and passed) then
+      raise exception 'Сначала пройдите тест и предыдущие этапы.' using errcode='P0403';
+    end if;
+    if p_stop is null or length(trim(coalesce(p_entry_reason,''))) not between 10 and 1000 then
+      raise exception 'Для практики задайте стоп и запишите план сделки от 10 до 1000 символов.';
+    end if;
+  end if;
+  result:=public.get_authenticated_live_state(p_token_hash,p_scenario_id,p_prices,p_volumes,p_action,p_session_id,p_candle_ticks,p_asset,p_quantity,p_stop,p_expected_price,p_trade_id,p_rate_key);
+  if result ? 'api_error' then return result; end if;
+  if p_action in ('buy','sell') and p_lesson_id is not null then
+    if (result->'trade'->>'risk_percent')::numeric>3 then raise exception 'Для практики риск должен быть не выше 3%%.'; end if;
+    update public.trades set lesson_id=p_lesson_id,lesson_version=lesson.version,entry_reason=trim(p_entry_reason) where id=(result->'trade'->>'id')::uuid and user_id=uid;
+  end if;
+  update public.course_progress progress set practice_completed_at=clock_timestamp()
+  where progress.learner_hash=learner and progress.passed and progress.practice_completed_at is null
+    and exists(select 1 from public.trades trade join public.course_lessons course on course.id=trade.lesson_id
+      where trade.user_id=uid and trade.lesson_id=progress.lesson_id and trade.lesson_version=progress.lesson_version
+        and course.version=progress.lesson_version and trade.status='closed' and trade.stop_loss is not null
+        and trade.risk_percent<=3 and length(trade.entry_reason)>=10);
+  return result||jsonb_build_object('practice_completed',exists(select 1 from public.course_progress where learner_hash=learner and lesson_id=p_lesson_id and practice_completed_at is not null));
+end $$;
+revoke all on function public.claim_course_progress(uuid,text),public.can_access_course_lesson(uuid,uuid),public.invalidate_course_practice(),public.get_learning_live_state(text,text,jsonb,jsonb,text,uuid,integer,text,numeric,numeric,numeric,uuid,text,uuid,text) from public,anon,authenticated;
+grant execute on function public.claim_course_progress(uuid,text),public.can_access_course_lesson(uuid,uuid),public.get_learning_live_state(text,text,jsonb,jsonb,text,uuid,integer,text,numeric,numeric,numeric,uuid,text,uuid,text) to service_role;
+
+create table public.course_remediation (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.app_users(id) on delete cascade,
+  lesson_id uuid not null references public.course_lessons(id) on delete cascade,
+  lesson_version integer not null,
+  topic text not null,
+  mistake_round integer not null check(mistake_round>0),
+  review jsonb not null,
+  tasks jsonb not null check(public.valid_course_quiz(tasks)),
+  answers jsonb,
+  result jsonb,
+  completed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index course_remediation_user_idx on public.course_remediation(user_id,created_at desc);
+alter table public.course_remediation enable row level security;
+revoke all on public.course_remediation from public,anon,authenticated;
+grant all on public.course_remediation to service_role;
+create function public.grade_learning_answers(p_quiz jsonb,p_answers jsonb) returns jsonb
+language plpgsql security invoker set search_path='' as $$
+declare question jsonb; answer text; score integer:=0; feedback jsonb:='[]';
+begin
+  if jsonb_typeof(p_answers)<>'array' or jsonb_array_length(p_answers)<>jsonb_array_length(p_quiz)
+    or (select count(distinct value->>'question_id') from jsonb_array_elements(p_answers))<>jsonb_array_length(p_quiz) then raise exception 'Ответьте на все вопросы.'; end if;
+  for question in select value from jsonb_array_elements(p_quiz) loop
+    select value->>'option_id' into answer from jsonb_array_elements(p_answers) where value->>'question_id'=question->>'id';
+    if answer is null or not exists(select 1 from jsonb_array_elements(question->'options') where value->>'id'=answer) then raise exception 'Проверьте варианты ответов.'; end if;
+    if answer=question->>'correct_option_id' then score:=score+1; end if;
+    feedback:=feedback||jsonb_build_array(jsonb_build_object('question_id',question->>'id','correct',answer=question->>'correct_option_id','explanation',question->'explanation'));
+  end loop;
+  return jsonb_build_object('score',score,'total',jsonb_array_length(p_quiz),'feedback',feedback);
+end $$;
+create function public.submit_course_remediation(p_user_id uuid,p_id uuid,p_answers jsonb) returns jsonb
+language plpgsql security invoker set search_path='' as $$
+declare task public.course_remediation%rowtype; grade jsonb;
+begin
+  select * into task from public.course_remediation where id=p_id and user_id=p_user_id for update;
+  if not found then raise exception 'Задание не найдено.' using errcode='P0002'; end if;
+  if task.completed_at is not null then return task.result; end if;
+  grade:=public.grade_learning_answers(task.tasks,p_answers);
+  update public.course_remediation set answers=p_answers,result=grade,completed_at=clock_timestamp() where id=task.id;
+  return grade;
+end $$;
+revoke all on function public.grade_learning_answers(jsonb,jsonb),public.submit_course_remediation(uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.grade_learning_answers(jsonb,jsonb),public.submit_course_remediation(uuid,uuid,jsonb) to service_role;
+
+
+alter table public.trades
+  add column fee_entry numeric not null default 0 check(fee_entry>=0),
+  add column fee_exit numeric not null default 0 check(fee_exit>=0),
+  add column quoted_entry_price numeric,
+  add column quoted_exit_price numeric,
+  add column gross_pnl numeric,
+  add column execution_model text not null default 'legacy',
+  add column spread_bps numeric not null default 0,
+  add column slippage_entry_bps numeric not null default 0,
+  add column slippage_exit_bps numeric not null default 0;
+
+create or replace function public.close_trade(p_user_id uuid,p_trade_id uuid,p_exit numeric)
+returns public.trades language plpgsql security definer set search_path='' as $$
+declare owner uuid; account public.app_users%rowtype; trade public.trades%rowtype;
+  quoted numeric:=p_exit; fee numeric:=0; slip numeric:=0; pnl numeric; cash numeric; gross numeric;
+begin
+  if p_exit is null or p_exit::text in ('NaN','Infinity','-Infinity') or p_exit<=0 then raise exception 'exit price must be positive'; end if;
+  select user_id into owner from public.trades where id=p_trade_id;
+  if not found or owner<>p_user_id then raise exception 'trade not found' using errcode='P0002'; end if;
+  select * into account from public.app_users where id=p_user_id for update;
+  select * into trade from public.trades where id=p_trade_id and user_id=p_user_id for update;
+  if trade.status<>'open' then raise exception 'trade is not open'; end if;
+  if trade.execution_model='crypto-practice-v1' then
+    slip:=round(get_byte(extensions.gen_random_bytes(1),0)::numeric/255*2,4);
+    p_exit:=round(p_exit*(1+case when trade.side='buy' then -1 else 1 end*(trade.spread_bps/2+slip)/10000),8);
+    fee:=round(p_exit*trade.quantity*0.001,2);
+  end if;
+  cash:=round(p_exit*trade.quantity,2)*case when trade.side='buy' then 1 else -1 end-fee;
+  if trade.execution_model='crypto-practice-v1' then
+    pnl:=(round(p_exit*trade.quantity,2)-round(trade.entry_price*trade.quantity,2))*case when trade.side='buy' then 1 else -1 end-trade.fee_entry-fee;
+  else
+    pnl:=round((p_exit-trade.entry_price)*trade.quantity*case when trade.side='buy' then 1 else -1 end,2);
+  end if;
+  gross:=round((quoted-coalesce(trade.quoted_entry_price,trade.entry_price))*trade.quantity*case when trade.side='buy' then 1 else -1 end,2);
+  if account.balance+cash<0 then raise exception 'insufficient funds to close position'; end if;
+  update public.trades set status='closed',exit_price=p_exit,quoted_exit_price=quoted,fee_exit=fee,slippage_exit_bps=slip,realized_pnl=pnl,gross_pnl=gross,closed_at=now() where id=p_trade_id returning * into trade;
+  update public.app_users set balance=balance+cash,updated_at=now() where id=p_user_id returning * into account;
+  update public.simulation_sessions set current_balance=account.balance,updated_at=now() where id=trade.session_id;
+  return trade;
+end $$;
+create or replace function public.get_live_state(
+  p_username text, p_scenario_id text,
+  p_prices jsonb default null, p_volumes jsonb default null, p_initial_balance numeric default 25000,
+  p_action text default 'get', p_session_id uuid default null, p_candle_ticks integer default null,
+  p_asset text default null, p_quantity numeric default null, p_stop numeric default null,
+  p_expected_price numeric default null, p_trade_id uuid default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  u public.app_users%rowtype; s public.simulation_sessions%rowtype; t public.trades%rowtype;
+  v_now timestamptz := clock_timestamp(); tick integer; price numeric; balance numeric; cash numeric; risk numeric; execution_price numeric; fee numeric; slip numeric; liquidity numeric;
+  segment jsonb; segments jsonb; start_tick integer; start_index integer; current_index integer;
+  closed jsonb; forming jsonb; all_trades jsonb; result_trade jsonb; changed boolean := false;
+begin
+  if p_action not in ('get','pause','resume','speed','restart','buy','sell','close') then raise exception 'Неизвестное действие.'; end if;
+  if p_scenario_id not in ('uptrend-basics','false-breakout','panic-selloff') then raise exception 'Сценарий не найден.'; end if;
+  select * into u from public.app_users where username = p_username for update;
+  if not found then
+    insert into public.app_users(username,password_hash,balance,role)
+    values(p_username, extensions.crypt(encode(extensions.gen_random_bytes(32),'hex'),extensions.gen_salt('bf')),p_initial_balance,'user')
+    on conflict (username) do nothing;
+    select * into u from public.app_users where username = p_username for update;
+  end if;
+  v_now := clock_timestamp();
+  select * into s from public.simulation_sessions where user_id = u.id and scenario_id = p_scenario_id and status = 'active' for update;
+  if found then
+    if p_session_id is not null and s.id <> p_session_id and p_action <> 'get' then
+      raise exception 'Сеанс изменился. Повторите действие.' using errcode = '40001';
+    end if;
+    s := public.process_live_session(u.id, s.id, v_now);
+    tick := public.live_tick(s,v_now);
+    price := (s.price_path ->> tick)::numeric;
+    if p_action = 'restart' then
+      for t in select * from public.trades where session_id = s.id and status = 'open' order by side, created_at, id loop
+        perform public.close_trade(u.id,t.id,price);
+      end loop;
+      update public.simulation_sessions set status = 'completed', updated_at = v_now where id = s.id;
+      s := null;
+    end if;
+  elsif p_action not in ('get','restart') then
+    raise exception 'Сеанс изменился. Обновите экран.' using errcode = '40001';
+  end if;
+  if s.id is null then
+    if p_prices is null or p_volumes is null then raise exception 'Требуется новый путь.' using errcode = 'P0002'; end if;
+    if jsonb_typeof(p_prices) <> 'array' or jsonb_array_length(p_prices) <> 1800
+      or jsonb_typeof(p_volumes) <> 'array' or jsonb_array_length(p_volumes) <> 1800 then raise exception 'Некорректный путь.'; end if;
+    if exists(select 1 from jsonb_array_elements_text(p_prices) x where x::numeric <= 0 or x::numeric::text in ('NaN','Infinity','-Infinity'))
+      or exists(select 1 from jsonb_array_elements_text(p_volumes) x where x::numeric <= 0 or x::numeric::text in ('NaN','Infinity','-Infinity')) then raise exception 'Некорректные тики.'; end if;
+    select a.balance into balance from public.app_users a where id = u.id;
+    insert into public.simulation_sessions(user_id,scenario_id,starting_balance,current_balance,market_source,price_path,volume_path,path_started_at)
+    values(u.id,p_scenario_id,balance,balance,'random',p_prices,p_volumes,v_now) returning * into s;
+    changed := true;
+  end if;
+  tick := public.live_tick(s,v_now);
+  price := (s.price_path ->> tick)::numeric;
+  select x into segment from jsonb_array_elements(s.candle_segments) x where (x->>'start_tick')::integer <= tick order by (x->>'start_tick')::integer desc limit 1;
+  current_index := (segment->>'start_index')::integer + (tick-(segment->>'start_tick')::integer)/(segment->>'candle_ticks')::integer;
+  if p_action = 'pause' and s.path_paused_at is null then
+    update public.simulation_sessions set path_paused_at = v_now where id = s.id returning * into s;
+  elsif p_action = 'resume' and s.path_paused_at is not null then
+    update public.simulation_sessions set path_paused_seconds = path_paused_seconds + extract(epoch from (v_now-path_paused_at)),
+      path_paused_at = null where id = s.id returning * into s;
+  elsif p_action = 'speed' then
+    if p_candle_ticks is null or p_candle_ticks not in (1,3,5,15) then raise exception 'Выберите 1, 3, 5 или 15 секунд.'; end if;
+    select x into segment from jsonb_array_elements(s.candle_segments) x where (x->>'start_tick')::integer <= tick order by (x->>'start_tick')::integer desc limit 1;
+    start_tick := (segment->>'start_tick')::integer + ((tick-(segment->>'start_tick')::integer)/(segment->>'candle_ticks')::integer)*(segment->>'candle_ticks')::integer;
+    start_index := (segment->>'start_index')::integer + (tick-(segment->>'start_tick')::integer)/(segment->>'candle_ticks')::integer;
+    select coalesce(jsonb_agg(x order by (x->>'start_tick')::integer),'[]') into segments from jsonb_array_elements(s.candle_segments) x where (x->>'start_tick')::integer < start_tick;
+    segments := segments || jsonb_build_array(jsonb_build_object('start_tick',start_tick,'start_index',start_index,'candle_ticks',p_candle_ticks));
+    update public.simulation_sessions set candle_ticks = p_candle_ticks, candle_segments = segments where id = s.id returning * into s;
+  elsif p_action in ('buy','sell') then
+    if tick >= jsonb_array_length(s.price_path)-1 then raise exception 'Сеанс завершён.' using errcode = '40001'; end if;
+    if p_expected_price is null or p_expected_price <= 0 or p_expected_price::text in ('NaN','Infinity','-Infinity')
+      or abs(price-p_expected_price)/price > 0.005 then raise exception 'Цена изменилась, повторите.' using errcode = '40001'; end if;
+    if p_quantity is null or p_quantity::text in ('NaN','Infinity','-Infinity') or p_quantity < 0.01 or p_quantity > 1000000000 then raise exception 'Размер позиции должен быть не меньше 0.01.'; end if;
+    if p_stop is not null and (p_stop::text in ('NaN','Infinity','-Infinity') or p_stop <= 0
+      or (p_action='buy' and p_stop >= price) or (p_action='sell' and p_stop <= price)) then raise exception 'Стоп-лосс должен быть по правильную сторону цены входа.'; end if;
+    select a.balance into balance from public.app_users a where id=u.id;
+    liquidity:=greatest(0.01,(s.volume_path->>tick)::numeric*0.1);
+    if p_quantity>liquidity then raise exception 'Превышен учебный лимит ликвидности. Уменьшите количество.'; end if;
+    if price*p_quantity>50000 then raise exception 'Учебный лимит номинала — $50 000.'; end if;
+    slip:=round(get_byte(extensions.gen_random_bytes(1),0)::numeric/255*2,4);
+    execution_price:=round(price*(1+case when p_action='buy' then 1 else -1 end*(2+slip)/10000),8);
+    cash := round(execution_price*p_quantity,2);
+    fee:=round(cash*0.001,2);
+    if cash+fee > balance then raise exception 'Недостаточно средств: нужно $%, доступно $%.',cash+fee,balance using errcode = 'P0001'; end if;
+    risk := case when balance > 0 then (coalesce(abs(execution_price-p_stop)*p_quantity,execution_price*p_quantity)+fee+coalesce(round(p_stop*p_quantity*0.001,2),fee))/balance*100 else 0 end;
+    insert into public.trades(user_id,session_id,scenario_id,asset_symbol,side,entry_price,quantity,stop_loss,risk_percent,entry_candle_index,quoted_entry_price,fee_entry,execution_model,spread_bps,slippage_entry_bps)
+    values(u.id,s.id,p_scenario_id,p_asset,p_action,execution_price,p_quantity,p_stop,risk,current_index,price,fee,'crypto-practice-v1',4,slip) returning * into t;
+    update public.app_users as account set balance=account.balance+case when p_action='buy' then -cash else cash end-fee, updated_at=v_now where id=u.id;
+    result_trade := to_jsonb(t);
+  elsif p_action = 'close' then
+    select * into t from public.trades where id=p_trade_id and user_id=u.id and session_id=s.id;
+    if not found then raise exception 'Позиция не найдена.'; end if;
+    if t.status='open' then t := public.close_trade(u.id,t.id,price); end if;
+    result_trade := to_jsonb(t);
+  end if;
+  select x into segment from jsonb_array_elements(s.candle_segments) x where (x->>'start_tick')::integer <= tick order by (x->>'start_tick')::integer desc limit 1;
+  current_index := (segment->>'start_index')::integer + (tick-(segment->>'start_tick')::integer)/(segment->>'candle_ticks')::integer;
+  with ticks as (
+    select k, (s.price_path->>k)::numeric p,(s.volume_path->>k)::numeric v,
+      (seg->>'start_index')::integer+(k-(seg->>'start_tick')::integer)/(seg->>'candle_ticks')::integer idx
+    from generate_series(0,tick) k
+    cross join lateral (select x seg from jsonb_array_elements(s.candle_segments) x where (x->>'start_tick')::integer<=k order by (x->>'start_tick')::integer desc limit 1) z
+  ), aggregates as (
+    select idx,min(k) first_tick,max(p) h,min(p) l,(array_agg(p order by k desc))[1] c,sum(v) volume from ticks group by idx
+  ), bars as (
+    select idx,first_tick,opening o,greatest(h,opening) h,least(l,opening) l,c,volume
+    from aggregates cross join lateral (select (s.price_path->>greatest(0,first_tick-1))::numeric opening) boundary
+  ), candles as (
+    select idx,jsonb_build_object('time',to_char(s.path_started_at+first_tick*interval '1 second','HH24:MI:SS'),
+      'tick',first_tick,'open',o,'high',h,'low',l,'close',c,'volume',volume) candle from bars where idx >= current_index-119
+  ) select coalesce(jsonb_agg(candle order by idx) filter(where idx<current_index),'[]'),
+      (jsonb_agg(candle order by idx desc)->0) into closed,forming from candles;
+  select coalesce(jsonb_agg(to_jsonb(tr) order by tr.created_at desc,tr.id),'[]') into all_trades from public.trades tr
+    where tr.user_id=u.id and tr.scenario_id=p_scenario_id and (u.demo_reset_at is null or tr.created_at>u.demo_reset_at);
+  select a.balance into balance from public.app_users a where id=u.id;
+  update public.simulation_sessions set current_candle_index=current_index,current_balance=balance where id=s.id;
+  return jsonb_build_object('session_id',s.id,'scenario_id',p_scenario_id,'candle_index',current_index,
+    'execution_terms',jsonb_build_object('fee_rate',0.001,'spread_bps',4,'max_slippage_bps',2,'liquidity_quantity',greatest(0.01,(s.volume_path->>tick)::numeric*0.1),'max_notional',50000),'current_price',price,'current_tick',tick,'total_ticks',jsonb_array_length(s.price_path),
+    'total_candles',(segment->>'start_index')::integer+ceil((jsonb_array_length(s.price_path)-(segment->>'start_tick')::integer)::numeric/s.candle_ticks),
+    'closed_candles',closed,'forming_candle',forming,'candles',closed||jsonb_build_array(forming),
+    'trades',all_trades,'open_trades',(select coalesce(jsonb_agg(x),'[]') from jsonb_array_elements(all_trades) x where x->>'status'='open'),
+    'balance',balance,'market_source','random','snapshot_at',v_now,'paused',s.path_paused_at is not null,
+    'candle_ticks',s.candle_ticks,'status',case when tick>=jsonb_array_length(s.price_path)-1 then 'completed' else 'active' end,
+    'trade',result_trade,'restarted',changed);
+end $$;
+
+create table public.learning_assessments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.app_users(id) on delete cascade,
+  kind text not null check(kind in ('pre','post')),
+  questions jsonb not null check(public.valid_course_quiz(questions)),
+  answers jsonb,
+  result jsonb,
+  metrics jsonb,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz,
+  unique(user_id,kind)
+);
+alter table public.learning_assessments enable row level security;
+revoke all on public.learning_assessments from public,anon,authenticated;
+grant all on public.learning_assessments to service_role;
+create or replace function public.can_access_course_lesson(p_user_id uuid,p_lesson_id uuid)
+returns boolean language sql stable security invoker set search_path='' as $$
+  select exists(select 1 from public.learning_assessments where user_id=p_user_id and kind='pre' and completed_at is not null)
+    and exists(select 1 from public.course_lessons target where target.id=p_lesson_id and target.published and not exists(
+    select 1 from public.course_lessons earlier left join public.course_progress progress on
+      progress.lesson_id=earlier.id and progress.learner_hash=encode(extensions.digest('user:'||p_user_id::text,'sha256'),'hex')
+    where earlier.published and (earlier.position,earlier.slug)<(target.position,target.slug)
+      and (progress.lesson_version is distinct from earlier.version or progress.passed is distinct from true or progress.practice_completed_at is null)
+  ));
+$$;
+create function public.get_learning_assessment(p_user_id uuid,p_kind text,p_questions jsonb)
+returns public.learning_assessments language plpgsql security invoker set search_path='' as $$
+declare assessment public.learning_assessments%rowtype;
+begin
+  perform 1 from public.app_users where id=p_user_id for update;
+  if not found or p_kind not in ('pre','post') then raise exception 'Проверьте вид теста.'; end if;
+  if p_kind='post' and (not exists(select 1 from public.course_lessons where published) or exists(
+    select 1 from public.course_lessons course left join public.course_progress progress on course.id=progress.lesson_id
+      and progress.learner_hash=encode(extensions.digest('user:'||p_user_id::text,'sha256'),'hex')
+    where course.published and (progress.lesson_version is distinct from course.version or progress.passed is distinct from true or progress.practice_completed_at is null)
+  )) then raise exception 'Финальный тест откроется после завершения всех этапов.' using errcode='P0403'; end if;
+  select * into assessment from public.learning_assessments where user_id=p_user_id and kind=p_kind;
+  if found then return assessment; end if;
+  if not public.valid_course_quiz(p_questions) or jsonb_array_length(p_questions)<>6 then raise exception 'Некорректный набор вопросов.'; end if;
+  insert into public.learning_assessments(user_id,kind,questions) values(p_user_id,p_kind,p_questions) returning * into assessment;
+  return assessment;
+end $$;
+create function public.submit_learning_assessment(p_user_id uuid,p_kind text,p_answers jsonb)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare assessment public.learning_assessments%rowtype; grade jsonb; since timestamptz; v_metrics jsonb;
+begin
+  perform 1 from public.app_users where id=p_user_id for update;
+  select * into assessment from public.learning_assessments where user_id=p_user_id and kind=p_kind for update;
+  if not found then raise exception 'Сначала откройте тест.' using errcode='P0002'; end if;
+  if assessment.completed_at is not null then return assessment.result; end if;
+  if p_kind='post' then
+    perform public.get_learning_assessment(p_user_id,p_kind,assessment.questions);
+    select completed_at into since from public.learning_assessments where user_id=p_user_id and kind='pre';
+  end if;
+  grade:=public.grade_learning_answers(assessment.questions,p_answers);
+  select jsonb_build_object('trade_count',count(*),'average_notional',round(avg(entry_price*quantity),2),
+    'stop_usage_percent',round(100.0*count(*) filter(where stop_loss is not null)/nullif(count(*),0),2))
+    into v_metrics from public.trades where user_id=p_user_id and (since is null or created_at>=since);
+  update public.learning_assessments set answers=p_answers,result=grade,metrics=v_metrics,completed_at=clock_timestamp() where id=assessment.id;
+  return grade;
+end $$;
+revoke all on function public.get_learning_assessment(uuid,text,jsonb),public.submit_learning_assessment(uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.get_learning_assessment(uuid,text,jsonb),public.submit_learning_assessment(uuid,text,jsonb) to service_role;

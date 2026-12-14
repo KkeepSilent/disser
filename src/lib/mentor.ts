@@ -8,7 +8,8 @@ export function analyzeTrade(trade: Trade, previousTrades: Trade[], balance: num
       title: "Нет стоп-лосса",
       message:
         "Сделка открыта без заранее заданного стоп-лосса. Для обучения это хороший момент: перед входом нужно понимать, где идея сделки станет неверной.",
-      riskScore: 35
+      riskScore: 35,
+      lessonSlug: "orders"
     });
   }
 
@@ -17,7 +18,8 @@ export function analyzeTrade(trade: Trade, previousTrades: Trade[], balance: num
       title: "Риск выше учебного лимита",
       message:
         "Риск на сделку выше 3% виртуального капитала. На раннем этапе полезнее тренировать дисциплину с риском около 1-2%.",
-      riskScore: 45
+      riskScore: 45,
+      lessonSlug: "risk-basics"
     });
   }
 
@@ -32,7 +34,8 @@ export function analyzeTrade(trade: Trade, previousTrades: Trade[], balance: num
       title: "Похоже на overtrading",
       message:
         "За короткое время открыто несколько сделок. Перед следующей сделкой сформулируй причину входа и максимальный убыток.",
-      riskScore: 25
+      riskScore: 25,
+      lessonSlug: "discipline"
     });
   }
 
@@ -41,7 +44,8 @@ export function analyzeTrade(trade: Trade, previousTrades: Trade[], balance: num
       title: "Крупная позиция",
       message:
         "Позиция занимает не меньше четверти капитала. Уменьшите размер — проверьте, соответствует ли он вашему плану риска.",
-      riskScore: 20
+      riskScore: 20,
+      lessonSlug: "risk-basics"
     });
   }
 
@@ -50,7 +54,8 @@ export function analyzeTrade(trade: Trade, previousTrades: Trade[], balance: num
       title: "Сделка выглядит дисциплинированно",
       message:
         "Есть контроль размера позиции и риска. Следующий шаг: после выхода из сделки сравнить результат с первоначальным планом.",
-      riskScore: 5
+      riskScore: 5,
+      lessonSlug: "discipline"
     });
   }
 

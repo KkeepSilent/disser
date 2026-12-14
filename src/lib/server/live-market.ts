@@ -1,10 +1,12 @@
 import "server-only";
+import { randomInt } from "node:crypto";
 import { NextResponse } from "next/server";
 import { scenarios } from "@/data/scenarios";
 import { getSessionToken, hashSessionToken, setSessionCookie, unauthorized } from "@/lib/server/auth";
 import { isSameOrigin } from "@/lib/server/staff-auth";
 import { generateMarketPath } from "@/lib/server/price-path";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
+import { requestAddressHash } from "@/lib/server/rate-limit";
 
 type LiveInput = {
   scenario_id?: unknown;
@@ -15,6 +17,8 @@ type LiveInput = {
   stop_loss?: unknown;
   expected_price?: unknown;
   trade_id?: unknown;
+  lesson_id?: unknown;
+  entry_reason?: unknown;
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,16 +33,21 @@ export async function liveResponse(input: LiveInput, action = "get", request: Re
   const sessionId = typeof input.session_id === "string" && uuid.test(input.session_id) ? input.session_id : null;
   if (action !== "get" && !sessionId) return NextResponse.json({ error: "Обновите экран: сеанс не найден." }, { status: 409 });
   const tradeId = typeof input.trade_id === "string" && uuid.test(input.trade_id) ? input.trade_id : null;
+  const lessonId = typeof input.lesson_id === "string" && uuid.test(input.lesson_id) ? input.lesson_id : null;
+  if (input.lesson_id && !lessonId) return NextResponse.json({ error: "Урок не найден." }, { status: 400 });
   if (action === "close" && !tradeId) return NextResponse.json({ error: "Сделка не найдена." }, { status: 400 });
-  const quantity = Number(input.quantity);
-  const stop = input.stop_loss === null || input.stop_loss === undefined || input.stop_loss === "" ? null : Number(input.stop_loss);
-  const expected = Number(input.expected_price);
+  const quantity = typeof input.quantity === "number" ? input.quantity : NaN;
+  const stop = input.stop_loss === null || input.stop_loss === undefined ? null : typeof input.stop_loss === "number" ? input.stop_loss : NaN;
+  const expected = typeof input.expected_price === "number" ? input.expected_price : NaN;
   if (["buy", "sell"].includes(action) && (!Number.isFinite(quantity) || quantity < 0.01 || quantity > 1e9
     || !Number.isFinite(expected) || expected <= 0 || (stop !== null && (!Number.isFinite(stop) || stop <= 0)))) {
     return NextResponse.json({ error: "Проверьте размер позиции, текущую цену и стоп-лосс." }, { status: 400 });
   }
+  if (["buy", "sell"].includes(action) && stop !== null && (action === "buy" ? stop >= expected : stop <= expected)) return NextResponse.json({ error: action === "buy" ? "Для Buy стоп-лосс должен быть ниже цены входа." : "Для Sell стоп-лосс должен быть выше цены входа." }, { status: 400 });
+  if (action === "speed" && (typeof input.candle_ticks !== "number" || ![1, 3, 5, 15].includes(input.candle_ticks))) return NextResponse.json({ error: "Выберите длительность свечи: 1, 3, 5 или 15 секунд." }, { status: 400 });
+  if (["buy", "sell", "close"].includes(action)) await new Promise(resolve => setTimeout(resolve, randomInt(250, 501)));
   const proposal = !sessionId || action === "restart" ? generateMarketPath(scenario) : null;
-  const { data, error } = await getSupabaseAdmin().rpc("get_authenticated_live_state", {
+  const { data, error } = await getSupabaseAdmin().rpc("get_learning_live_state", {
     p_token_hash: hashSessionToken(token),
     p_scenario_id: scenario.id,
     p_prices: proposal?.prices ?? null,
@@ -50,15 +59,19 @@ export async function liveResponse(input: LiveInput, action = "get", request: Re
     p_quantity: ["buy", "sell"].includes(action) ? quantity : null,
     p_stop: ["buy", "sell"].includes(action) ? stop : null,
     p_expected_price: ["buy", "sell"].includes(action) ? expected : null,
-    p_trade_id: tradeId
+    p_trade_id: tradeId,
+    p_rate_key: new URL(request.url).pathname.startsWith("/api/trades") ? requestAddressHash(request) : null,
+    p_lesson_id: lessonId,
+    p_entry_reason: typeof input.entry_reason === "string" ? input.entry_reason : null
   });
   if (error) {
     if (error.code === "P0401") return unauthorized();
     return NextResponse.json({ error: error.message, needs_initialization: error.code === "P0002" }, {
-      status: ["40001", "P0409", "P0002"].includes(error.code) || error.message.includes("Недостаточно") ? 409 : 400,
+      status: error.code === "P0403" ? 403 : ["40001", "P0409", "P0002"].includes(error.code) || error.message.includes("Недостаточно") ? 409 : 400,
       headers: { "Cache-Control": "no-store" }
     });
   }
+  if (data.api_error) return NextResponse.json({ error: data.api_error, needs_initialization: data.api_code === "P0002" }, { status: data.api_status, headers: { "Cache-Control": "no-store", ...(data.api_status === 429 ? { "Retry-After": "60" } : {}) } });
   if (data.session_renewed) await setSessionCookie(token, request);
   const state = { ...data };
   delete state.session_renewed;

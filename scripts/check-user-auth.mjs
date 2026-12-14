@@ -8,7 +8,7 @@ const suffix = randomBytes(5).toString("hex");
 const users = [];
 const edu = { cookie: "" }, first = { cookie: "" }, second = { cookie: "" };
 async function call(path, method = "GET", body, jar = { cookie: "" }) {
-  const response = await fetch(base + path, { method, redirect: "manual", headers: { Origin: base, Cookie: jar.cookie, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  const response = await fetch(base + path, { method, redirect: "manual", headers: { Origin: base, Cookie: jar.cookie, "Content-Type": "application/json", "x-forwarded-for": `auth-${suffix}` }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000) });
   for (const header of response.headers.getSetCookie()) {
     const cookie = header.split(";")[0];
     if (cookie.startsWith("trademind_user=")) jar.cookie = cookie;
@@ -20,7 +20,9 @@ async function call(path, method = "GET", body, jar = { cookie: "" }) {
 }
 const hash = jar => createHash("sha256").update(jar.cookie.slice(jar.cookie.indexOf("=") + 1)).digest("hex");
 try {
-  assert.equal((await call("/")).location, "/login");
+  const anonymous = await call("/");
+  assert.ok(anonymous.location === "/login" || (anonymous.status === 200 && anonymous.data.includes("NEXT_REDIRECT") && anonymous.data.includes("/login")));
+  assert.equal(anonymous.data.includes("Журнал сделок"), false);
   for (const path of ["/api/trades?scenario_id=uptrend-basics", "/api/market/live?scenario_id=uptrend-basics", "/api/auth/me", "/api/users"]) assert.equal((await call(path)).status, 401);
   assert.equal((await call("/api/simulations/restart", "POST", { scenario_id: "uptrend-basics" })).status, 401);
   assert.equal((await call("/api/auth/login", "POST", { username: "edu", password: "" })).status, 400);

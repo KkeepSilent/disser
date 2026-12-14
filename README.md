@@ -1,65 +1,31 @@
 # TradeMind Education
 
-Учебный торговый симулятор: случайный живой рынок, японские свечи, виртуальные сделки, Supabase и rule-based наставник.
+Учебный маршрут по управлению риском виртуальных криптовалютных позиций BTC, ETH и SOL: урок → тест → практика. Цены синтетические; реальных ордеров и денег нет. Название диссертации этот документ не меняет.
 
-Next.js 15 · React 19 · TypeScript strict · Tailwind 3 · Recharts · Supabase
-
----
-
-## О проекте
-
-TradeMind Education — учебный тренажёр для отработки торговых решений без риска реальных денег.
-
-- **Рынок:** случайный путь цены, генерируемый на сервере (HMAC-SHA-256), новые тики каждую секунду
-- **График:** японские свечи с объёмом на отдельной оси, ось цены справа
-- **Сделки:** открытие/закрытие по текущей серверной цене, защитный стоп-лосс, атомарное сохранение в Supabase
-- **Наставник:** проверка риска, стопа и дисциплины после каждой сделки
-- **Обучение:** отдельный раздел с модулями по риску, ордерам, тренду и дисциплине
-- **Вход:** `edu` / `123`, баланс и сделки в Supabase
-
----
+Next.js 15 · React 19 · TypeScript · Tailwind · Recharts · Supabase. Статус на 14.12.2026: работающий учебный цикл, издержки сделок, начальная/итоговая оценка, роли сотрудников и открытый демо-пример.
 
 ## Быстрый старт
 
-1. Установите **Node 24** и **pnpm 12.18.0** (`corepack enable`).
-2. `corepack pnpm install --frozen-lockfile`
-3. Скопируйте `.env.example` в `.env.local`, укажите `SUPABASE_URL` и `SUPABASE_SECRET_KEY`.
-4. Примените схему: `supabase-schema.sql`, затем отсутствующие миграции из `supabase/migrations/`.
-5. `corepack pnpm dev` → http://127.0.0.1:3000 → вход: `edu` / `123`.
-
----
+1. Node 24, pnpm 12.18.0: `corepack pnpm install --frozen-lockfile`.
+2. Скопируйте `.env.example` в `.env.local`, задайте серверные `SUPABASE_URL` и `SUPABASE_SECRET_KEY`.
+3. Новая БД: `supabase-schema.sql`; существующая: только отсутствующие миграции по порядку. [Подробности](docs/ru/database.md).
+4. Сиды: `supabase/seed-editor.sql`, затем `node scripts/seed-learning.mjs`. Существующие баланс и уроки сохраняются.
+5. `corepack pnpm dev` → [порт 3000](http://127.0.0.1:3000). Вход `edu` / `123`; без входа — [демо](http://127.0.0.1:3000/demo).
+6. Проверки: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `node --test scripts/*.test.mjs`.
 
 ## Документация
 
-| Раздел | Содержание |
+| Руководства | Содержание |
 |---|---|
-| [Индекс документации](docs/ru/README.md) | Все руководства и карта проекта |
-| [Быстрый старт](docs/ru/getting-started.md) | Окружение, env, Supabase, запуск |
-| [Архитектура](docs/ru/architecture.md) | Компоненты, слои, потоки запросов |
-| [API](docs/ru/api.md) / [База данных](docs/ru/database.md) | Маршруты, RPC, транзакции, RLS |
-| [Рынок](docs/ru/market-data.md) / [График](docs/ru/chart.md) | Тики, свечи, защита будущего |
-| [Симулятор](docs/ru/simulator.md) / [Доступ](docs/ru/auth.md) | Сделки, наставник, сессии, админка |
-| [Деплой](docs/ru/deployment.md) | Vercel, переменные, ограничения |
-| [Диагностика](docs/ru/troubleshooting.md) | Ошибки и их исправление |
-| [Roadmap](docs/ru/roadmap.md) | Этапы до мая 2027 |
-| [Глоссарий](docs/ru/glossary.md) | Термины |
-
-### Language / Язык
-
-- [English](docs/en/README.md)
-- [Русский](docs/ru/README.md)
-
-Проверка кода: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`.
-
----
+| [Русский индекс](docs/ru/README.md) / [English](docs/en/README.md) | Карта и полный справочник |
+| [Запуск](docs/ru/getting-started.md) / [Диагностика](docs/ru/troubleshooting.md) | Окружение и ошибки |
+| [Архитектура](docs/ru/architecture.md) / [БД](docs/ru/database.md) / [API](docs/ru/api.md) | Реализация и безопасность |
+| [Обучение](docs/ru/learning-management.md) / [Симулятор](docs/ru/simulator.md) | Контент, тесты, практика, издержки |
+| [Деплой](docs/ru/deployment.md) / [Roadmap](docs/ru/roadmap.md) | Vercel и дальнейшая работа |
+| [Отчёт 14.12.2026](docs/ru/implementation-2026-12-14.md) | Выполненное, проверки и предложения для ТЗ |
 
 ## Известные ограничения
 
-- Баланс, позиции, пауза и скорость общие только для вошедших в один аккаунт.
-- Стопы обрабатываются при запросах с проверкой пропущенных тиков.
-- Нет equity, полноценной маржи, комиссий и сохранения фидбека наставника.
-- Цены демонстрационные, не являются рекомендацией к действию.
+Общий логин `edu` означает общий баланс и учебные результаты. Стопы обрабатываются при запросах. Нет плеча, equity и постоянного фонового сервиса. Фидбек наставника пока хранится только до перезагрузки. Мониторинг требует `SENTRY_DSN`; Lighthouse 100 и стабильные 800 мс на Production не подтверждены.
 
----
-
-© 2026 [KkeepSilent](https://github.com/KkeepSilent). Код открыт для ознакомления и некоммерческой проверки. Коммерческое использование требует разрешения автора. Полные условия: [LICENSE.md](LICENSE.md).
+© 2026 KkeepSilent. Коммерческое использование требует разрешения: [LICENSE.md](LICENSE.md).

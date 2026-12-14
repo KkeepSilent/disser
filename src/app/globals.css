@@ -3,6 +3,17 @@
 @tailwind utilities;
 
 :root {
+  --color-ink: 31 41 55;
+  --color-muted: 75 85 99;
+  --color-paper: 250 250 240;
+  --color-accent: 180 83 9;
+  --color-olive: 114 121 96;
+  --color-mint: 217 231 210;
+  --color-coral: 201 142 116;
+  --color-danger: 163 79 60;
+  --color-steel: 104 112 92;
+  --surface: #ffffff;
+  --notebook: #fffef7;
   color-scheme: light;
   scrollbar-gutter: stable;
   --chart-up: #49745c;
@@ -17,14 +28,48 @@
   --chart-crosshair: #91977f;
 }
 
+.dark {
+  color-scheme: dark;
+  --color-ink: 239 242 233;
+  --color-muted: 199 206 191;
+  --color-paper: 20 27 22;
+  --color-accent: 242 188 119;
+  --color-olive: 185 197 166;
+  --color-mint: 54 83 61;
+  --color-coral: 201 142 116;
+  --color-danger: 242 177 160;
+  --color-steel: 194 204 183;
+  --surface: #202a23;
+  --notebook: #202821;
+  --chart-up: #79b99a;
+  --chart-down: #ef9b8c;
+  --chart-grid: #394438;
+  --chart-muted: #c2ccb7;
+  --chart-label-bg: #303e32;
+  --chart-ma-fast: #f0bc78;
+  --chart-ma-mid: #bdc9a5;
+  --chart-ma-slow: #c4abc9;
+}
+
+.dark .bg-white,
+.dark dialog > header {
+  background-color: var(--surface);
+}
+
+.dark .bg-accent.text-white,
+.dark .bg-steel.text-white,
+.dark .bg-coral-deep.text-white {
+  color: #141b16;
+}
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  background: #fafaf0;
-  color: #1f2937;
+  background: rgb(var(--color-paper));
+  color: rgb(var(--color-ink));
   font-family: var(--font-body), Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -43,8 +88,14 @@ h4 {
 }
 
 :is(button, a, input, select, textarea):focus-visible {
-  outline: 2px solid #b45309;
+  outline: 2px solid rgb(var(--color-accent));
   outline-offset: 3px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: rgb(var(--color-muted));
+  opacity: 1;
 }
 
 button,
@@ -55,13 +106,13 @@ select {
 
 .panel {
   border: 0;
-  background: #ffffff;
+  background: var(--surface);
   box-shadow: 0 4px 6px -1px rgba(63, 67, 45, 0.07), 0 2px 4px -2px rgba(63, 67, 45, 0.05);
 }
 
 .notebook-sheet {
   --notebook-margin: 24px;
-  background-color: #fffef7;
+  background-color: var(--notebook);
   background-image:
     linear-gradient(to right, transparent calc(var(--notebook-margin) - 1px), rgba(185, 98, 79, 0.3) calc(var(--notebook-margin) - 1px), rgba(185, 98, 79, 0.3) var(--notebook-margin), transparent var(--notebook-margin)),
     linear-gradient(rgba(111, 143, 156, 0.13) 1px, transparent 1px),

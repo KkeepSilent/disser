@@ -42,12 +42,11 @@ try {
   assert.equal(stored.data.updated_by, staffId);
   assert.deepEqual(stored.data.content, translated.content);
   assert.deepEqual(stored.data.quiz, translated.quiz);
-  assert.equal((await call(`/api/staff/lessons/${lessonId}`, "PUT", { ...translated, published: true })).status, 200);
-  const publicData = (await call("/api/lessons", "GET", undefined, false)).data.lessons.find(l => l.id === lessonId);
-  assert.equal(publicData.content.en.title, translated.content.en.title);
-  assert.equal(publicData.quiz[0].prompt.en, translated.quiz[0].prompt.en);
-  assert.equal(JSON.stringify(publicData).includes("correct_option_id"), false);
-  console.log(JSON.stringify({ result: "PASS", moderator: username, title: translated.content.en.title, question: translated.quiz[0].prompt.en, choices: translated.quiz[0].options.map(o => o.text.en), checks: "real moderator login, denied account management, protected translation endpoint, real machine translation, saved bilingual lesson/quiz, published public data, stable answer IDs" }));
+  const editable = (await call("/api/staff/lessons")).data.lessons.find(l => l.id === lessonId);
+  assert.equal(editable.content.en.title, translated.content.en.title);
+  assert.equal(editable.quiz[0].prompt.en, translated.quiz[0].prompt.en);
+  assert.equal((await call("/api/lessons", "GET", undefined, false)).status, 401);
+  console.log(JSON.stringify({ result: "PASS", title: translated.content.en.title, checks: "moderator login, protected translation, real machine translation, persisted bilingual lesson/quiz, stable answer IDs, anonymous full-course access denied" }));
 } finally {
   if (cookie) await call("/api/staff/logout", "POST");
   if (lessonId) { const result = await db.from("course_lessons").delete().eq("id", lessonId).eq("slug", slug); if (result.error) throw Error(result.error.message); }

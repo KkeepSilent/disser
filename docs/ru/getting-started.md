@@ -13,10 +13,10 @@
 ## Подготовка
 
 1. Откройте корень проекта `disser`; архивную папку `disser_prod` не используйте.
-2. Установите Node 24, затем выполните `corepack pnpm install --frozen-lockfile`. Версия pnpm зафиксирована в [package.json](https://github.com/KkeepSilent/disser/blob/main/package.json).
-3. Создайте `.env.local` по [.env.example](https://github.com/KkeepSilent/disser/blob/main/.env.example). Существующий файл с ключами не перезаписывайте.
-4. В новом Supabase-проекте выполните [supabase-schema.sql](https://github.com/KkeepSilent/disser/blob/main/supabase-schema.sql) в SQL Editor. В существующем примените только отсутствующие [миграции](https://github.com/KkeepSilent/disser/tree/main/supabase/migrations) по имени, по возрастанию.
-5. Полная схема и миграция S13 создают `edu` / `123` с bcrypt-хэшем. Для SQL Editor есть [seed-editor.sql](https://github.com/KkeepSilent/disser/blob/main/supabase/seed-editor.sql), для psql — [seed.sql](https://github.com/KkeepSilent/disser/blob/main/supabase/seed.sql). Оба сохраняют существующий баланс.
+2. Установите Node 24, затем выполните `corepack pnpm install --frozen-lockfile`. Версия pnpm зафиксирована в [package.json](../../package.json).
+3. Создайте `.env.local` по [.env.example](../../.env.example). Существующий файл с ключами не перезаписывайте.
+4. В новом Supabase-проекте выполните [supabase-schema.sql](../../supabase-schema.sql) в SQL Editor. В существующем примените только отсутствующие [миграции](https://github.com/KkeepSilent/disser/tree/main/supabase/migrations) по имени, по возрастанию.
+5. Полная схема и миграция S13 создают `edu` / `123` с bcrypt-хэшем. Для SQL Editor есть [seed-editor.sql](../../supabase/seed-editor.sql), для psql — [seed.sql](../../supabase/seed.sql). Оба сохраняют существующий баланс.
 6. Выполните `corepack pnpm dev`, откройте http://127.0.0.1:3000. Войдите под `edu` / `123`: пароль обязателен.
 
 ## Окружение
@@ -48,9 +48,39 @@
 
 ## Проверка
 
-Проверьте вход `edu` / `123`, цену, паузу, Buy/Sell, сохранение сессии после перезагрузки и выход. Торговые API без cookie должны отвечать 401. /api/users без входа отвечает 401, учебному пользователю и модератору — 403. [SQL-проверка](https://github.com/KkeepSilent/disser/blob/main/supabase/tests/live-market.sql) выполняется в SQL Editor и откатывает тестовые данные через `rollback`.
+Проверьте вход `edu` / `123`, цену, паузу, Buy/Sell, сохранение сессии после перезагрузки и выход. Торговые API без cookie должны отвечать 401. /api/users без входа отвечает 401, учебному пользователю и модератору — 403. [SQL-проверка](../../supabase/tests/live-market.sql) выполняется в SQL Editor и откатывает тестовые данные через `rollback`.
 
 ## Известные ограничения
 
 S13: вошедшие под одним edu используют один счёт; разные пользователи изолированы. S12: стопы обрабатываются при запросах; постоянного фонового процесса нет. Подробности — [deployment](deployment.md).
 
+
+
+## Дополнения S14–S34 от 14 декабря 2026
+
+Содержание: [переменные](#дополнительные-переменные), [база](#обновление-базы), [проверки](#регрессионные-проверки).
+
+### Дополнительные переменные
+
+| Переменная | Требование |
+|---|---|
+| SUPABASE_URL | HTTPS URL проекта, только сервер |
+| SUPABASE_SECRET_KEY | Серверный secret/service-role ключ; допускается SUPABASE_SERVICE_ROLE_KEY. Никогда NEXT_PUBLIC |
+| NEXT_PUBLIC_SUPABASE_URL / PUBLISHABLE_KEY | Совместимость с шаблоном, в текущем серверном доступе не требуются |
+| DEMO_USERNAME / DEMO_BALANCE | По умолчанию edu / 25000; используются для целевого сброса, не выбирают счёт текущего посетителя |
+| CRON_SECRET | Авторизация ежедневного GET /api/demo/reset; без него cron не работает |
+| SITE_URL | Канонический HTTPS домен в Production; можно оставить пустым и использовать VERCEL_PROJECT_PRODUCTION_URL |
+| SENTRY_DSN | Необязательный серверный DSN. Без него внешняя отправка ошибок выключена |
+| GOOGLE_TRANSLATE_API_KEY | Необязательный ключ перевода на сервере; без него MyMemory с его квотой |
+
+### Обновление базы
+
+Новая пустая БД: полный supabase-schema.sql, затем supabase/seed-editor.sql и seed-learning. Полная схема уже включает все миграции — повторно накатывать их после неё нельзя. Для существующей БД применяйте только отсутствующие миграции по имени в хронологическом порядке; не запускайте полный файл поверх неё.
+
+В этой итерации добавлены request_rate_limits, contact_messages, sequential_learning, adaptive_practice, execution_costs и learning_assessments (шесть файлов 20261214). На подключённом проекте они уже применены. Файлы .env.local, .local/, *.tsbuildinfo и локальные ТЗ исключены из Git.
+
+### Регрессионные проверки
+
+Сначала запустите сервер на 3000, затем интеграционные команды из [управления обучением](learning-management.md). Скрипты используют серверный ключ только локально и создают отдельные временные записи. Нельзя запускать pnpm build одновременно с next dev в одной .next: остановите dev, соберите, затем снова запустите. Для локальной проверки по шагам есть scripts/check-step.ps1.
+
+S20: DSN сейчас не настроен, реальная доставка в Sentry не проверена. S19/S8: Lighthouse 100 и стабильный Production p95 ≤800 мс не подтверждены. Не выполняйте reset/seed со сбросом на рабочем счёте для проверки установки.

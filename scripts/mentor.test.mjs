@@ -34,3 +34,10 @@ test("overtrading starts on the third recent trade and excludes old history", ()
   assert.equal(warns([recent, old]), false);
   assert.equal(warns([recent, recent, old]), true);
 });
+
+test("feedback links to the relevant course topic", () => {
+  const results = analyzeTrade({ ...trade, stopLoss: undefined, riskPercent: 4 }, [], 25000);
+  assert.equal(results.find(item => item.title === "Нет стоп-лосса").lessonSlug, "orders");
+  assert.equal(results.find(item => item.title === "Риск выше учебного лимита").lessonSlug, "risk-basics");
+  assert.ok(results.every(item => ["risk-basics", "orders", "discipline"].includes(item.lessonSlug)));
+});

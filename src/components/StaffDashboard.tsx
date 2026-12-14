@@ -6,6 +6,7 @@ import { LanguageToggle } from "@/components/LanguageToggle";
 import { LessonEditor } from "@/components/LessonEditor";
 import { LogoutButton } from "@/components/StaffSessionControls";
 import { StaffPasswordForm } from "@/components/StaffPasswordForm";
+import { ContactInbox } from "@/components/ContactInbox";
 import type { StaffUser } from "@/lib/server/staff-auth";
 import type { EditableLesson } from "@/lib/learning";
 
@@ -33,6 +34,8 @@ export function StaffDashboard({ staff }: { staff: StaffUser }) {
     {error && <p role="alert" className="mb-4 text-coral-deep">{t(error)}</p>}
     <StaffPasswordForm username={staff.username} />
     {staff.role === "admin" && <ModeratorManagement currentId={staff.id} />}
+    {staff.role === "admin" && <ContactInbox />}
+    {staff.role === "admin" && <a className="mb-5 inline-flex min-h-11 items-center rounded-md border border-ink/20 px-4 text-sm" href="/api/staff/learning-results">{t("Экспортировать результаты обучения CSV")}</a>}
     {editing ? <LessonEditor key={editing === "new" ? "new" : `${editing.id}:${editing.version}`} lesson={editing === "new" ? undefined : editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />
       : <section className="panel rounded-lg p-5"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">{t("Уроки и тесты")}</h2><button className="min-h-11 rounded-md bg-accent px-4 text-white" onClick={() => setEditing("new")}>{t("Добавить урок")}</button></div>
         {loading && <p role="status">{t("Загружаем уроки…")}</p>}

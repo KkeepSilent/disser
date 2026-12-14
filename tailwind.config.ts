@@ -2,17 +2,18 @@ import type { Config } from "tailwindcss";
 
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
-        ink: "#1f2937",
-        muted: "#4b5563",
-        paper: "#fafaf0",
-        accent: "#b45309",
-        olive: "#727960",
-        mint: "#d9e7d2",
-        coral: { DEFAULT: "#c98e74", deep: "#a34f3c" },
-        steel: "#68705c"
+        ink: "rgb(var(--color-ink) / <alpha-value>)",
+        muted: "rgb(var(--color-muted) / <alpha-value>)",
+        paper: "rgb(var(--color-paper) / <alpha-value>)",
+        accent: "rgb(var(--color-accent) / <alpha-value>)",
+        olive: "rgb(var(--color-olive) / <alpha-value>)",
+        mint: "rgb(var(--color-mint) / <alpha-value>)",
+        coral: { DEFAULT: "rgb(var(--color-coral) / <alpha-value>)", deep: "rgb(var(--color-danger) / <alpha-value>)" },
+        steel: "rgb(var(--color-steel) / <alpha-value>)"
       },
       fontFamily: {
         sans: ["var(--font-body)", "Arial", "sans-serif"],
