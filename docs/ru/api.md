@@ -12,6 +12,8 @@
 | POST | `/api/auth/login` | Публичный, 5/min/IP | [route.ts](../../src/app/api/auth/login/route.ts) |
 | POST | `/api/auth/verify` | Публичный, same-origin, 5/min/IP и 5/10min/email | [route.ts](../../src/app/api/auth/verify/route.ts) |
 | POST | `/api/auth/resend` | Публичный, same-origin; лимиты отправки по IP/email | [route.ts](../../src/app/api/auth/resend/route.ts) |
+| GET | `/api/auth/google` | Публичный; 10/min/IP; переход к Google, первый вход создаёт аккаунт | [route.ts](../../src/app/api/auth/google/route.ts) |
+| GET | `/api/auth/google/callback` | Возврат от Supabase Auth; PKCE-cookie; 10/min/IP | [route.ts](../../src/app/api/auth/google/callback/route.ts) |
 | POST | `/api/auth/logout` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/auth/logout/route.ts) |
 | GET | `/api/auth/me` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/auth/me/route.ts) |
 | POST, GET, PATCH | `/api/contact` | POST публичный, 5/min/IP; GET/PATCH только admin | [route.ts](../../src/app/api/contact/route.ts) |

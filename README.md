@@ -10,7 +10,7 @@ Next.js 15 · React 19 · TypeScript · Tailwind · Recharts · Supabase. Ста
 2. Скопируйте `.env.example` в `.env.local`, задайте серверные `SUPABASE_URL` и `SUPABASE_SECRET_KEY`.
 3. Новая БД: `supabase-schema.sql`; существующая: только отсутствующие миграции по порядку. [Подробности](docs/ru/database.md).
 4. Сиды: `supabase/seed-editor.sql`, затем `node scripts/seed-learning.mjs`. Существующие баланс и уроки сохраняются.
-5. `corepack pnpm dev` → [порт 3000](http://127.0.0.1:3000). Вход `edu` / `123` или [личная регистрация](http://127.0.0.1:3000/auth/signup) с подтверждением email: сначала [настройте SMTP](docs/ru/email-auth.md). Без входа — [демо](http://127.0.0.1:3000/demo).
+5. `corepack pnpm dev` → [порт 3000](http://127.0.0.1:3000). Вход `edu` / `123` или [личная регистрация](http://127.0.0.1:3000/auth/signup) с подтверждением email: сначала [настройте SMTP](docs/ru/email-auth.md). Вход через Google (аккаунт создаётся автоматически) — [настройка](docs/ru/google-auth.md). Без входа — [демо](http://127.0.0.1:3000/demo).
 6. Проверки: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `node --test scripts/*.test.mjs`.
 
 ## Документация

@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 export function loadTs(path) {
   const source = fs.readFileSync(path, "utf8").replace('import "server-only";', "");
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require, Buffer, structuredClone, Set, crypto: globalThis.crypto });
+  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require, Buffer, structuredClone, Set, URL, URLSearchParams, crypto: globalThis.crypto });
   return exports;
 }
 export function database() {
