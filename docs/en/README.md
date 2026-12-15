@@ -45,6 +45,7 @@ TradeMind Education is an educational simulator for practising trading decisions
 | [API](api.md) / [Database](database.md) | Routes, RPC, transactions, RLS |
 | [Market](market-data.md) / [Chart](chart.md) | Ticks, candles, future protection |
 | [Simulator](simulator.md) / [Access](auth.md) | Trades, mentor, sessions, admin |
+| [Sign in with Google](google-auth.md) | Google Cloud and Supabase setup |
 | [Deployment](deployment.md) | Vercel, variables, limitations |
 | [Diagnostics](troubleshooting.md) | Errors and fixes |
 | [Roadmap](roadmap.md) | Stages until May 2027 |

@@ -27,6 +27,7 @@ TradeMind Education — учебный симулятор с виртуальн�
 | [database](docs/ru/database.md) | Таблицы, RPC и миграции |
 | [api](docs/ru/api.md) | HTTP-методы и примеры |
 | [auth](docs/ru/auth.md) | Вход, сессии и кабинет сотрудников |
+| [google-auth](docs/ru/google-auth.md) | Вход через Google: настройка Google Cloud и Supabase |
 | [market-data](docs/ru/market-data.md) | Серверный случайный путь, тики и свечи |
 | [simulator](docs/ru/simulator.md) | Сценарии, сделки и наставник |
 | [chart](docs/ru/chart.md) | Свечи, объём, оси и стопы |
@@ -55,3 +56,14 @@ flowchart LR
 ## Известные ограничения
 
 S0/S12: общий счёт, глобальные пауза и скорость; стопы исполняются при запросах. Дальнейшие задачи — [roadmap](docs/ru/roadmap.md).
+
+
+
+## Обновление 14 декабря 2026
+
+Маршрут ограничен виртуальными криптовалютными позициями BTC/ETH/SOL и управлением риском. Рынок синтетический, торговля реальными активами отсутствует. Сначала начальный тест, затем урок, тест урока и практика, после всех этапов — итоговый тест.
+
+- [Управление обучением](docs/ru/learning-management.md)
+- [Выполнение S14–S34 и следующие задачи](docs/ru/implementation-2026-12-14.md)
+
+Матрица полноты: файлы — [архитектура](docs/ru/architecture.md), все Route Handlers — [API](docs/ru/api.md), таблицы/RPC — [БД](docs/ru/database.md), env/команды — [запуск](docs/ru/getting-started.md), сценарии/формулы/наставник — [симулятор](docs/ru/simulator.md).

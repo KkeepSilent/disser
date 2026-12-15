@@ -24,6 +24,7 @@ TradeMind Education — учебный симулятор с виртуальн�
 | [database](database.md) | Таблицы, RPC и миграции |
 | [api](api.md) | HTTP-методы и примеры |
 | [auth](auth.md) | Вход, сессии и кабинет сотрудников |
+| [google-auth](google-auth.md) | Вход через Google: настройка Google Cloud и Supabase |
 | [market-data](market-data.md) | Серверный случайный путь, тики и свечи |
 | [simulator](simulator.md) | Сценарии, сделки и наставник |
 | [chart](chart.md) | Свечи, объём, оси и стопы |

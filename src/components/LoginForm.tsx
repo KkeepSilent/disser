@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { oauthErrorMessage } from "@/lib/oauth-errors";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
 
@@ -11,6 +13,11 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    // /api/auth/google/callback returns here with ?auth_error=<code> if Google sign-in failed.
+    const message = oauthErrorMessage(new URLSearchParams(window.location.search).get("auth_error"));
+    if (message) { setError(message); window.history.replaceState(null, "", window.location.pathname); }
+  }, []);
   async function submit(event: React.FormEvent) {
     event.preventDefault(); if (pending) return;
     setPending(true); setError("");
@@ -30,6 +37,8 @@ export function LoginForm() {
       {error && <p id="login-error" role="alert" className="rounded-md bg-coral/10 p-3 text-sm text-coral-deep">{t(error)}</p>}
       <button disabled={pending} className="h-11 w-full rounded-md bg-accent font-semibold text-white disabled:opacity-50">{t(pending ? "Проверяем…" : "Войти")}</button>
     </form>
+    <div className="my-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-ink/15" />{t("или")}<span className="h-px flex-1 bg-ink/15" /></div>
+    <GoogleSignInButton />
     <p className="mt-3 text-xs leading-5 text-muted">{t("Пароль сайта может отличаться от пароля вашей почты. Пароль Gmail и пароль приложения SMTP здесь не используются.")}</p>
     <Link href="/auth/confirm" className="mt-3 inline-flex min-h-11 items-center text-sm text-accent underline">{t("Подтвердить email")}</Link>
     <Link href="/auth/signup" className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-accent/30 px-4 font-semibold text-accent">{t("Создать аккаунт")}</Link>

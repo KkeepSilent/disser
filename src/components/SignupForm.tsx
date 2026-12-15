@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { useLanguage } from "@/components/LanguageProvider";
 import { registrationInput } from "@/lib/registration";
 
@@ -74,6 +75,7 @@ export function SignupForm() {
       <p className="text-xs leading-6 text-muted">{t("Перед регистрацией ознакомьтесь с документами")}: <Link className="text-accent underline" href="/terms">{t("Условия использования")}</Link>, <Link className="text-accent underline" href="/privacy">{t("Политика данных")}</Link>.</p>
       <button disabled={pending} className="min-h-11 w-full rounded-md bg-accent px-4 font-semibold text-white disabled:opacity-50">{t(pending ? "Создаём аккаунт…" : "Создать аккаунт")}</button>
     </form>}
+    {!awaitingConfirmation && <div className="mt-4 space-y-2"><div className="flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-ink/15" />{t("или")}<span className="h-px flex-1 bg-ink/15" /></div><GoogleSignInButton /><p className="text-xs leading-5 text-muted">{t("Аккаунт создаётся автоматически при первом входе через Google, подтверждать email не нужно.")}</p></div>}
     {error && <p id="signup-error" role="alert" className="mt-4 rounded-md bg-coral/10 p-3 text-sm text-coral-deep">{t(error)}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-steel">{t(notice)}</p>}
     <Link href="/login" className="mt-5 inline-flex min-h-11 items-center text-sm text-accent underline">{t("Уже есть аккаунт? Войти")}</Link>
