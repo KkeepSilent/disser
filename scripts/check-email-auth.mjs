@@ -11,6 +11,7 @@ const hashes=new Set(), ticketHashes=new Set(), ownedUsers=new Set(), addresses=
 let sequence=0;
 const digest=value=>createHash("sha256").update(value).digest("hex");
 const jar={cookie:""};
+const legacyUsername=`qa_legacy_${suffix}`;
 async function call(path,body,session=jar,options={}){
   const address=options.address ?? `qa-email-${suffix}-${sequence++}`; addresses.add(address);
   const response=await fetch(base+path,{method:body===undefined?"GET":"POST",headers:{Origin:options.origin??base,"Content-Type":"application/json",Cookie:session.cookie,"x-forwarded-for":address},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
@@ -53,7 +54,7 @@ try{
   for(let i=0;i<6;i++)assert.equal((await call("/api/auth/signup",{},undefined,{address:`minute-limit-${suffix}`})).status,i<5?400:429);
   const unconfirmed=await call("/api/auth/login",{email,password});
   assert.equal(unconfirmed.status,403); assert.equal(jar.cookie,"");
-  assert.equal((await call("/api/auth/login",{username,password})).status,401);
+  assert.equal((await call("/api/auth/login",{username,password})).status,403);
   const wrongCode=await call("/api/auth/verify",{email,code:"000000"});
   assert.equal(wrongCode.status,400); assert.equal(jar.cookie,"");
   const confirmed=await call("/api/auth/verify",{email,code:generated.data.properties.email_otp});
@@ -72,12 +73,21 @@ try{
   assert.equal((await call("/api/auth/login",{email,password:"WrongPassword123!"})).status,401);
   const loggedIn=await call("/api/auth/login",{email,password});
   assert.equal(loggedIn.status,200,JSON.stringify(loggedIn.data)); assert.equal(loggedIn.data.user.id,profile.data.id);
+  assert.equal((await call("/api/auth/logout",{})).status,200);
+  assert.equal((await call("/api/auth/login",{username,password:"WrongPassword123!"})).status,401);
+  const aliasLogin=await call("/api/auth/login",{username:` ${username.toUpperCase()} `,password});
+  assert.equal(aliasLogin.status,200,JSON.stringify(aliasLogin.data)); assert.equal(aliasLogin.data.user.id,profile.data.id);
+  assert.equal(JSON.stringify(aliasLogin.data).includes(email),false,"Alias login must not reveal the linked email");
   assert.equal((await call("/api/market/live?scenario_id=uptrend-basics")).status,200);
   assert.equal((await db.auth.admin.updateUserById(authUser.id,{ban_duration:"1h"})).error,null);
   assert.equal((await call("/api/auth/me")).status,401);
   assert.equal((await db.auth.admin.updateUserById(authUser.id,{ban_duration:"none"})).error,null);
   assert.equal((await call("/api/auth/me")).status,200);
-  console.log("PASS: real email OTP -> same stored account -> logout/revoked cookie -> password login; replay and wrong password rejected; ban revokes access.");
+  const legacy=await db.rpc("create_app_user",{p_username:legacyUsername,p_password:password,p_balance:25000,p_role:"user"});
+  assert.equal(legacy.error,null);
+  const legacyLogin=await call("/api/auth/login",{username:legacyUsername,password},{cookie:""});
+  assert.equal(legacyLogin.status,200); assert.equal(legacyLogin.data.user.username,legacyUsername);
+  console.log("PASS: OTP -> same account -> logout -> email login -> logout -> username login; wrong passwords rejected; linked email remains private; unconfirmed email blocked for either identifier; legacy login preserved; ban revokes access.");
 
   const limited=await Promise.all(Array.from({length:4},(_,i)=>reserve(`qa_quota_${suffix}_${i}`,`quota-${suffix}`,`qa_quota_${suffix}_${i}@example.com`)));
   assert.deepEqual(limited.map(r=>r.data?.status??200).sort(),[200,200,200,429]);
@@ -92,6 +102,9 @@ try{
   const otpAddress=digest(email); hashes.add(otpAddress);
   assert.equal((await db.from("request_rate_limits").upsert({key_hash:`email-verify:${otpAddress}`,hits:5,window_started_at:new Date().toISOString()})).error,null);
   assert.equal((await call("/api/auth/verify",{email,code:"123456"})).status,429);
+  assert.equal((await db.from("request_rate_limits").upsert({key_hash:`email-login:${digest(email)}`,hits:10,window_started_at:new Date().toISOString()})).error,null);
+  assert.equal((await call("/api/auth/login",{username,password})).status,429);
+  assert.equal((await call("/api/auth/login",{email,password})).status,429);
   const feedback=await call("/api/contact",{name:"Email QA",email,message:`Isolated QA enquiry ${suffix}. Please ignore.`});
   assert.equal(feedback.status,201);
   assert.equal((await db.from("contact_messages").select("id",{count:"exact",head:true}).eq("email",email)).count,1);
@@ -100,6 +113,7 @@ try{
 }finally{
   if(jar.cookie)await call("/api/auth/logout",{});
   for(const id of ownedUsers){const removed=await db.auth.admin.deleteUser(id);if(removed.error)throw removed.error;}
+  const legacy=await db.from("app_users").delete().eq("username",legacyUsername);if(legacy.error)throw legacy.error;
   const messages=await db.from("contact_messages").delete().eq("email",email);if(messages.error)throw messages.error;
   if(ticketHashes.size){const removed=await db.from("email_signup_tickets").delete().in("token_hash",Array.from(ticketHashes));if(removed.error)throw removed.error;}
   addresses.forEach(address=>hashes.add(digest(address))); hashes.add(digest(email));
