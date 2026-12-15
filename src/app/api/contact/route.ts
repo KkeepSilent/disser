@@ -1,9 +1,23 @@
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
-import { SUPPORT_EMAIL } from "@/lib/public-contact";
+import { enforceRequestLimit } from "@/lib/server/rate-limit";
 import { HttpError, json, requireStaff, sameOrigin, staffError } from "@/lib/server/staff-auth";
 
-export function POST() {
-  return json({ error: `Форма обратной связи удалена. Напишите на ${SUPPORT_EMAIL}.`, email: SUPPORT_EMAIL }, 410);
+export async function POST(request: Request) {
+  try {
+    sameOrigin(request); await enforceRequestLimit(request, "contact", 5);
+    const body = await request.json();
+    if (body?.website) return json({ ok: true }, 202);
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    const email = typeof body?.email === "string" ? body.email.trim() : "";
+    const message = typeof body?.message === "string" ? body.message.trim() : "";
+    if (name.length < 2 || name.length > 80 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || message.length < 20 || message.length > 5000) throw new HttpError(400, "Укажите имя, корректный email и сообщение от 20 до 5000 символов.");
+    const db = getSupabaseAdmin();
+    const cleanup = await db.from("contact_messages").delete().lt("expires_at", new Date().toISOString());
+    if (cleanup.error) throw cleanup.error;
+    const { error } = await db.from("contact_messages").insert({ name, email, message });
+    if (error) throw error;
+    return json({ ok: true }, 201);
+  } catch (error) { return staffError(error); }
 }
 export async function GET() {
   try {

@@ -127,6 +127,7 @@ flowchart LR
 | [src/app/api/auth/login/route.ts](../../src/app/api/auth/login/route.ts) | HTTP-контракт и серверная авторизация |
 | [src/app/api/auth/logout/route.ts](../../src/app/api/auth/logout/route.ts) | HTTP-контракт и серверная авторизация |
 | [src/app/api/auth/me/route.ts](../../src/app/api/auth/me/route.ts) | HTTP-контракт и серверная авторизация |
+| [src/app/api/auth/signup/route.ts](../../src/app/api/auth/signup/route.ts) | Самостоятельная регистрация учебного аккаунта |
 | [src/app/api/contact/route.ts](../../src/app/api/contact/route.ts) | HTTP-контракт и серверная авторизация |
 | [src/app/api/demo/reset/route.ts](../../src/app/api/demo/reset/route.ts) | HTTP-контракт и серверная авторизация |
 | [src/app/api/learning/assessment/route.ts](../../src/app/api/learning/assessment/route.ts) | HTTP-контракт и серверная авторизация |
@@ -177,7 +178,9 @@ flowchart LR
 | [src/components/AppInstallation.tsx](../../src/components/AppInstallation.tsx) | Регистрация service worker без кнопки установки |
 | [src/components/AppNavigation.tsx](../../src/components/AppNavigation.tsx) | Интерфейс и взаимодействие |
 | [src/components/AssessmentPanel.tsx](../../src/components/AssessmentPanel.tsx) | Интерфейс и взаимодействие |
-| [src/components/ContactDetails.tsx](../../src/components/ContactDetails.tsx) | Контакт автора по email, без формы отправки |
+| [src/components/ContactDetails.tsx](../../src/components/ContactDetails.tsx) | Контакт автора по email и форма обращений |
+| [src/components/ContactMessageForm.tsx](../../src/components/ContactMessageForm.tsx) | Сохранение обращения для администратора |
+| [src/components/SignupForm.tsx](../../src/components/SignupForm.tsx) | Форма регистрации RU/EN |
 | [src/components/ContactInbox.tsx](../../src/components/ContactInbox.tsx) | Интерфейс и взаимодействие |
 | [src/components/CookieBanner.tsx](../../src/components/CookieBanner.tsx) | Интерфейс и взаимодействие |
 | [src/components/CourseLessonList.tsx](../../src/components/CourseLessonList.tsx) | Интерфейс и взаимодействие |
@@ -195,7 +198,6 @@ flowchart LR
 | [src/components/PublicInformation.tsx](../../src/components/PublicInformation.tsx) | Интерфейс и взаимодействие |
 | [src/components/Simulator.tsx](../../src/components/Simulator.tsx) | Интерфейс и взаимодействие |
 | [src/components/SimulatorBoundary.tsx](../../src/components/SimulatorBoundary.tsx) | Интерфейс и взаимодействие |
-| [src/components/SimulatorLimits.tsx](../../src/components/SimulatorLimits.tsx) | Интерфейс и взаимодействие |
 | [src/components/SiteFooter.tsx](../../src/components/SiteFooter.tsx) | Интерфейс и взаимодействие |
 | [src/components/StaffDashboard.tsx](../../src/components/StaffDashboard.tsx) | Интерфейс и взаимодействие |
 | [src/components/StaffLogin.tsx](../../src/components/StaffLogin.tsx) | Интерфейс и взаимодействие |
@@ -216,6 +218,7 @@ flowchart LR
 | [src/lib/format-money.ts](../../src/lib/format-money.ts) | Типы и общие правила |
 | [src/lib/format.ts](../../src/lib/format.ts) | Типы и общие правила |
 | [src/lib/learning.ts](../../src/lib/learning.ts) | Типы и общие правила |
+| [src/lib/registration.ts](../../src/lib/registration.ts) | Валидация данных регистрации |
 | [src/lib/legal-content.ts](../../src/lib/legal-content.ts) | Условия, конфиденциальность и cookie на двух языках |
 | [src/lib/public-contact.ts](../../src/lib/public-contact.ts) | Общий контактный email и mailto-ссылка |
 | [src/lib/lesson-translation.ts](../../src/lib/lesson-translation.ts) | Типы и общие правила |

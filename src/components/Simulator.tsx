@@ -5,7 +5,6 @@ import { MentorPanel } from "@/components/MentorPanel";
 import { TradingTerms } from "@/components/TradingTerms";
 import { TradingChart } from "@/components/TradingChart";
 import Link from "next/link";
-import { SimulatorLimits } from "@/components/SimulatorLimits";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowDown, ArrowUp, LoaderCircle, PlayCircle } from "lucide-react";
@@ -375,7 +374,6 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
         </nav>}
       </section>
     </div>
-    <SimulatorLimits />
     </div>
   );
 }
