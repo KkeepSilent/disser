@@ -4,6 +4,7 @@
 
 - `app_users` — users, balance, role
 - `app_sessions` — user sessions
+- `google_signup_requests` — one-use Google registration proof hashes, linked Auth user and 10-minute expiry; service-role access only
 - `simulation_sessions` — simulation sessions with price path
 - `trades` — trade journal
 

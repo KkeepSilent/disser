@@ -27,6 +27,7 @@ erDiagram
 |---|---|
 | app_users | UUID, уникальный username, bcrypt password_hash, role user/admin, неотрицательный balance numeric(18,2), created_at, updated_at, demo_reset_at |
 | app_sessions | UUID, user_id с каскадом, уникальный token_hash, expires_at; используется S13: SHA-256 токена, TTL 7 дней и скользящее продление |
+| google_signup_requests | Хэш одноразового разрешения завершить Google-регистрацию, auth_user_id с каскадом, TTL 10 минут; доступ только service_role |
 | simulation_sessions | user_id, scenario_id, starting_balance/current_balance, status active/closed/completed, даты; один active на пользователя и сценарий |
 | trades | user_id, session_id, scenario_id, asset_symbol, side, положительные entry_price/quantity, stop_loss, risk_percent, status open/closed/cancelled, exit_price, realized_pnl, entry_candle_index, даты |
 

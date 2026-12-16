@@ -12,6 +12,7 @@
 | POST | `/api/auth/login` | Публичный, 5/min/IP | [route.ts](../../src/app/api/auth/login/route.ts) |
 | POST | `/api/auth/google/start` | Публичный, same-origin, 5/min/IP, PKCE-cookie | [route.ts](../../src/app/api/auth/google/start/route.ts) |
 | GET | `/api/auth/google/callback` | PKCE + состояние браузера, только Google identity | [route.ts](../../src/app/api/auth/google/callback/route.ts) |
+| POST | `/api/auth/google/signup` | Временное Google-разрешение, same-origin, 5/min/IP; выбор логина и создание профиля | [route.ts](../../src/app/api/auth/google/signup/route.ts) |
 | POST | `/api/auth/verify` | Публичный, same-origin, 5/min/IP и 5/10min/email | [route.ts](../../src/app/api/auth/verify/route.ts) |
 | POST | `/api/auth/resend` | Публичный, same-origin; лимиты отправки по IP/email | [route.ts](../../src/app/api/auth/resend/route.ts) |
 | POST | `/api/auth/logout` | Учебная сессия; запись same-origin | [route.ts](../../src/app/api/auth/logout/route.ts) |

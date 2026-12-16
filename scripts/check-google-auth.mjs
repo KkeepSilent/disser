@@ -34,6 +34,14 @@ const noState=await fetch(`${base}/api/auth/google/callback?code=not-a-code`,{re
 assert.equal(noState.status,303); assert.match(noState.headers.get("location"),/auth_error=google_state/);
 const cancelled=await fetch(`${base}/api/auth/google/callback?flow=${state}&error=access_denied`,{redirect:"manual",headers:{Cookie:`${GOOGLE_FLOW_COOKIE}=${cookie}`}});
 assert.equal(cancelled.status,303); assert.match(cancelled.headers.get("location"),/google_cancelled/); assert.match(cancelled.headers.get("set-cookie"),/Max-Age=0/);
+const noRegistration=await fetch(`${base}/api/auth/google/signup`,{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({username:"test_google"})});
+assert.equal(noRegistration.status,401);
+const registrationCsrf=await fetch(`${base}/api/auth/google/signup`,{method:"POST",headers:{Origin:"https://example.invalid"}});
+assert.equal(registrationCsrf.status,403);
+const signupPage=await fetch(`${base}/auth/signup/google`,{redirect:"manual"});
+assert.ok([200,307].includes(signupPage.status));
+// App Router may stream the redirect in HTML after a parent layout starts rendering.
+assert.match(signupPage.headers.get("location") || await signupPage.text(),/google_registration/);
 const settings=await fetch(`${process.env.SUPABASE_URL}/auth/v1/settings`,{headers:{apikey:key,Authorization:`Bearer ${key}`}}).then(r=>r.json());
 if(settings.external?.google!==true){
   const unavailable=await fetch(`${base}/api/auth/google/start`,{method:"POST",headers});
@@ -47,3 +55,4 @@ if(settings.external?.google!==true){
 }
 const rateHash=createHash("sha256").update(address).digest("hex");
 const cleaned=await db.from("request_rate_limits").delete().eq("key_hash",`google-login:${rateHash}`);assert.equal(cleaned.error,null);
+const signupCleaned=await db.from("request_rate_limits").delete().eq("key_hash",`google-signup:${rateHash}`);assert.equal(signupCleaned.error,null);

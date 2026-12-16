@@ -1,6 +1,12 @@
 export type Language = "ru" | "en";
 
 const english: Record<string, string> = {
+  "Завершить регистрацию": "Complete registration",
+  "Почта подтверждена через Google. Придумайте логин для своего учебного аккаунта.": "Google has confirmed your email. Choose a username for your learning account.",
+  "Подтверждён": "Confirmed",
+  "В следующий раз используйте кнопку «Войти через Google».": "Next time, use the Sign in with Google button.",
+  "Вернуться ко входу": "Back to sign-in",
+  "Срок завершения регистрации истёк. Войдите через Google ещё раз.": "Your registration session expired. Sign in with Google again.",
   "Войти через Google": "Sign in with Google",
   "Открываем Google…": "Opening Google…",
   "или": "or",

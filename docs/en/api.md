@@ -9,6 +9,9 @@
 | `/api/market/live` | GET | Live market state |
 | `/api/simulations/restart` | POST | Restart simulation session |
 | `/api/auth/login` | POST | Login |
+| `/api/auth/google/start` | POST | Start Google sign-in with PKCE and browser state |
+| `/api/auth/google/callback` | GET | Existing profile: sign in; new Google user: redirect to `/auth/signup/google` |
+| `/api/auth/google/signup` | POST | Complete Google registration with a chosen 6–32 character Latin username; requires a temporary httpOnly proof |
 | `/api/auth/logout` | POST | Logout |
 | `/api/auth/me` | GET | Current user info |
 | `/api/users` | GET/POST | Users management (admin) |

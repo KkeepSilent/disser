@@ -10,6 +10,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const { auth_error: reason } = await searchParams;
   const errors: Record<string, string> = {
     google_state: "Сессия входа через Google истекла. Нажмите кнопку ещё раз.",
+    google_registration: "Срок завершения регистрации истёк. Войдите через Google ещё раз.",
     google_cancelled: "Вход через Google отменён.",
     google_failed: "Не удалось войти через Google. Попробуйте ещё раз или используйте логин и пароль.",
     google_limit: "Слишком много регистраций с одного IP. Попробуйте позже."

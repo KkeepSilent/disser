@@ -6,6 +6,8 @@ import { hashSessionToken, setSessionCookie } from "@/lib/server/auth";
 import { googleAuthClient } from "@/lib/server/google-auth";
 import { enforceRequestLimit, requestAddressHash } from "@/lib/server/rate-limit";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
+import { clearGoogleRegistration, GOOGLE_SIGNUP_COOKIE } from "@/lib/server/google-registration";
+import { isLocalRequest } from "@/lib/server/staff-auth";
 
 function failed(request: Request, reason: string) {
   const url = new URL("/login", request.url);
@@ -31,6 +33,14 @@ export async function GET(request: Request) {
       const result = await getSupabaseAdmin().rpc("complete_google_login", { p_auth_user_id: data.user.id, p_token_hash: hashSessionToken(token), p_source_hash: requestAddressHash(request) });
       if (result.error) return failed(request, "google_failed");
       if (result.data?.status === 429) return failed(request, "google_limit");
+      await clearGoogleRegistration();
+      if (result.data?.requires_registration) {
+        const registrationToken = randomBytes(32).toString("hex");
+        const pending = await getSupabaseAdmin().rpc("prepare_google_registration", { p_auth_user_id: data.user.id, p_registration_hash: hashSessionToken(registrationToken) });
+        if (pending.error) return failed(request, "google_failed");
+        store.set(GOOGLE_SIGNUP_COOKIE, registrationToken, { httpOnly: true, secure: !isLocalRequest(request), sameSite: "lax", path: "/", maxAge: 600 });
+        return NextResponse.redirect(new URL("/auth/signup/google", request.url), { status: 303, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+      }
       await setSessionCookie(token, request);
       return NextResponse.redirect(new URL("/", request.url), { status: 303, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
     } finally { await client.auth.signOut({ scope: "local" }); }
