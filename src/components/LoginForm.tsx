@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
+import { GoogleLoginButton } from "@/components/GoogleLoginButton";
 
-export function LoginForm() {
+export function LoginForm({ initialError = "" }: { initialError?: string }) {
   const { t } = useLanguage();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   async function submit(event: React.FormEvent) {
     event.preventDefault(); if (pending) return;
     setPending(true); setError("");
@@ -24,6 +25,8 @@ export function LoginForm() {
   return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-8"><section className="panel rounded-lg p-6">
     <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase text-steel">TradeMind Education</p><h1 className="mt-1 text-2xl font-semibold">{t("Вход в симулятор")}</h1></div><LanguageToggle /></div>
     <p className="mb-5 text-sm text-muted">{t("Введите логин или подтверждённый email и пароль, заданный при регистрации на сайте.")}</p>
+    <GoogleLoginButton disabled={pending} />
+    <div className="my-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-ink/10" />{t("или")}<span className="h-px flex-1 bg-ink/10" /></div>
     <form onSubmit={submit} className="space-y-4">
       <label className="block text-sm font-medium">{t("Логин или email")}<input name="identifier" aria-invalid={Boolean(error)} aria-describedby={error ? "login-error" : undefined} autoComplete="username" autoCapitalize="none" spellCheck={false} required minLength={2} maxLength={254} disabled={pending} value={username} onChange={event => setUsername(event.target.value)} className="mt-1 h-11 w-full rounded-md border border-ink/20 px-3 disabled:bg-paper" /></label>
       <label className="block text-sm font-medium">{t("Пароль")}<input aria-invalid={Boolean(error)} aria-describedby={error ? "login-error" : undefined} type="password" autoComplete="current-password" required maxLength={72} disabled={pending} value={password} onChange={event => setPassword(event.target.value)} className="mt-1 h-11 w-full rounded-md border border-ink/20 px-3 disabled:bg-paper" /></label>

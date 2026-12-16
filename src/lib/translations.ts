@@ -1,6 +1,15 @@
 export type Language = "ru" | "en";
 
 const english: Record<string, string> = {
+  "Войти через Google": "Sign in with Google",
+  "Открываем Google…": "Opening Google…",
+  "или": "or",
+  "Вход через Google ещё не настроен. Пока используйте логин или email.": "Google sign-in is not configured yet. Please use your username or email for now.",
+  "Не удалось начать вход через Google. Повторите позже.": "Could not start Google sign-in. Try again later.",
+  "Сессия входа через Google истекла. Нажмите кнопку ещё раз.": "Your Google sign-in session expired. Click the button again.",
+  "Вход через Google отменён.": "Google sign-in was cancelled.",
+  "Не удалось войти через Google. Попробуйте ещё раз или используйте логин и пароль.": "Could not sign in with Google. Try again or use your username and password.",
+  "Слишком много регистраций с одного IP. Попробуйте позже.": "Too many signups from one IP address. Try again later.",
   "Введите корректный email латиницей.": "Enter a valid email address using Latin characters.",
   "Вход по email пока не настроен.": "Email sign-in is not configured yet.",
   "Сервис входа временно недоступен. Повторите позже.": "The sign-in service is temporarily unavailable. Try again later.",

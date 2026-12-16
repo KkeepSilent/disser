@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
 import { registrationInput } from "@/lib/registration";
+import { GoogleLoginButton } from "@/components/GoogleLoginButton";
 
 export function SignupForm() {
   const { t, language, formatMoney } = useLanguage();
@@ -54,6 +55,7 @@ export function SignupForm() {
   return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-8"><section className="panel rounded-lg p-6">
     <header className="mb-4 flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase text-steel">TradeMind Education</p><h1 className="mt-1 text-2xl">{t("Регистрация")}</h1></div><LanguageToggle /></header>
     <p className="mb-5 text-sm leading-6 text-muted">{language === "ru" ? "Создайте личный учебный аккаунт: ваш баланс, сделки и прогресс будут отдельными." : "Create a personal learning account with your own balance, trades and progress."} {t("Стартовый виртуальный баланс")}: {formatMoney(25000)}.</p>
+    {!awaitingConfirmation && <div className="mb-5"><GoogleLoginButton disabled={pending} /><div className="mt-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-ink/10" />{t("или")}<span className="h-px flex-1 bg-ink/10" /></div></div>}
     {awaitingConfirmation ? <div className="space-y-4">
       <p className="text-sm leading-6">{t("Подтвердите email перед входом.")} <strong className="break-all">{email}</strong>. {t("Введите код из письма или перейдите по ссылке подтверждения и войдите.")}</p>
       <form onSubmit={confirmEmail} className="space-y-4">

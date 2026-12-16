@@ -5,7 +5,7 @@ import { hashSessionToken, setSessionCookie } from "@/lib/server/auth";
 import { HttpError } from "@/lib/server/staff-auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 
-export async function emailAuthClient(): Promise<SupabaseClient> {
+export async function supabaseAuthConfiguration() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) throw new HttpError(503, "Вход по email пока не настроен.");
@@ -14,7 +14,13 @@ export async function emailAuthClient(): Promise<SupabaseClient> {
   try { response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: "no-store", signal: AbortSignal.timeout(10000) }); }
   catch { throw new HttpError(503, "Сервис входа временно недоступен. Повторите позже."); }
   const settings = await response.json();
-  if (!response.ok || settings.mailer_autoconfirm !== false || settings.external?.email !== true) throw new HttpError(503, "Вход по email пока не настроен.");
+  if (!response.ok) throw new HttpError(503, "Сервис входа временно недоступен. Повторите позже.");
+  return { url, key, settings };
+}
+
+export async function emailAuthClient(): Promise<SupabaseClient> {
+  const { url, key, settings } = await supabaseAuthConfiguration();
+  if (settings.mailer_autoconfirm !== false || settings.external?.email !== true) throw new HttpError(503, "Вход по email пока не настроен.");
   // A fresh instance prevents one user's Auth tokens from affecting another request.
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 }
