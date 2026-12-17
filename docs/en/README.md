@@ -6,6 +6,9 @@ permalink: /docs/en/
 
 # TradeMind Education
 
+[Account, achievements, rewards and preferences](account.md) — S35–S39, 16 December 2026.
+[Staff roles, support and tournaments](staff-tournaments.md) — S40–S46.
+
 Educational trading simulator: random live market, Japanese candlesticks, virtual trades, Supabase and rule-based mentor.
 
 Next.js 15 · React 19 · TypeScript strict · Tailwind 3 · Recharts · Supabase

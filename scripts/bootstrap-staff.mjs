@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { database, loadTs } from "./learning-tools.mjs";
 
 const db = database();
-const { data: existing, error } = await db.from("staff_accounts").select("id").eq("role", "admin").maybeSingle();
+const { data: existing, error } = await db.from("staff_accounts").select("id").eq("role", "admin").limit(1).maybeSingle();
 if (error) throw Error(error.message);
 if (existing) {
   console.log("Administrator already exists in Supabase. To change its password, use /admin → Change my password. The local credentials file is only the initial handoff; editing it does not change the database.");

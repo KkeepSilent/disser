@@ -5,9 +5,12 @@ import { LanguageToggle } from "@/components/LanguageToggle";
 import { StaffSessionControls } from "@/components/StaffSessionControls";
 import { useLanguage } from "@/components/LanguageProvider";
 import type { StaffUser } from "@/lib/server/staff-auth";
+import { usePreferences } from "@/components/PreferencesProvider";
+import Link from "next/link";
 
 export function AppHeader({ username, balance, staff }: { username: string; balance: number; staff: StaffUser | null }) {
-  const { formatMoney } = useLanguage();
+  const { t, formatMoney } = useLanguage();
+  const { preferences, rate } = usePreferences();
   const account = `${username} · ${formatMoney(balance)}`;
 
   return <header className="panel mb-6 grid items-center gap-4 rounded-lg px-5 py-4 md:grid-cols-[minmax(0,1fr)_auto]">
@@ -17,8 +20,9 @@ export function AppHeader({ username, balance, staff }: { username: string; bala
     </div>
     <div className="flex flex-wrap items-center gap-3 md:max-w-[440px] md:justify-end">
       <LanguageToggle />
-      <span className="w-44 shrink-0 truncate rounded-md bg-paper px-3 py-2 text-center text-sm font-semibold tabular-nums" title={account}>{account}</span>
+      <Link href="/account" aria-label={`${t("Открыть личный кабинет")}: ${account}`} className="w-44 shrink-0 truncate rounded-md bg-paper px-3 py-2 text-center text-sm font-semibold tabular-nums hover:bg-accent/10" title={account}>{account}</Link>
       <StaffSessionControls staff={staff} />
     </div>
+    {preferences.currency !== "USD" && rate === null && <p role="status" className="text-xs text-muted md:col-span-2">{t("Курс недоступен. Суммы пока показаны в USD.")}</p>}
   </header>;
 }

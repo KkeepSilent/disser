@@ -111,7 +111,9 @@ export async function getPageUser() {
 export async function accountAdminGuard(request: Request) {
   const staff = await getStaff();
   if (!staff) return await requireUser() ? forbidden() : unauthorized();
-  return staff.role === "admin" && (request.method === "GET" || isSameOrigin(request)) ? null : forbidden();
+  if (request.method === "GET" && staff.role === "moderator") return null;
+  return staff.role === "admin" && matchesSecret(request.headers.get("x-admin-key"), process.env.ADMIN_API_KEY)
+    && (request.method === "GET" || isSameOrigin(request)) ? null : forbidden();
 }
 
 export function matchesSecret(actual: string | null, expected: string | undefined) {

@@ -28,6 +28,13 @@ erDiagram
 | app_users | UUID, уникальный username, bcrypt password_hash, role user/admin, неотрицательный balance numeric(18,2), created_at, updated_at, demo_reset_at |
 | app_sessions | UUID, user_id с каскадом, уникальный token_hash, expires_at; используется S13: SHA-256 токена, TTL 7 дней и скользящее продление |
 | google_signup_requests | Хэш одноразового разрешения завершить Google-регистрацию, auth_user_id с каскадом, TTL 10 минут; доступ только service_role |
+| user_stats | Агрегаты собственных сделок и обучения, последний активный день UTC |
+| user_achievements | user_id + achievement_id — уникальное достижение, дата получения |
+| user_streak | Текущая и лучшая серия, последний активный день UTC |
+| user_daily_rewards | user_id + reward_key — уникальная награда; day_number задан только для дней 1/7/30; семь косметических наград без денежного начисления |
+| user_preferences | Валюта отображения, тема, период статистики и интервал опроса; enum CHECK, user_id с каскадом |
+| tournaments | Название, event_date по UTC, created_by сотрудника; RLS, только service_role |
+| tournament_registrations | Уникальная пара tournament_id + user_id, каскадное удаление; RLS, только service_role |
 | simulation_sessions | user_id, scenario_id, starting_balance/current_balance, status active/closed/completed, даты; один active на пользователя и сценарий |
 | trades | user_id, session_id, scenario_id, asset_symbol, side, положительные entry_price/quantity, stop_loss, risk_percent, status open/closed/cancelled, exit_price, realized_pnl, entry_candle_index, даты |
 

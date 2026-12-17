@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { accountAdminGuard, errorResponse, getDemoUser } from "@/lib/server/auth";
+import { accountAdminGuard, errorResponse, getDemoUser, requireUser } from "@/lib/server/auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -54,6 +54,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     const demoUser = await getDemoUser();
     const { id } = await context.params;
     if (id === demoUser.id) return NextResponse.json({ error: "Нельзя удалить активный демо-счёт." }, { status: 409 });
+    if ((await requireUser())?.id === id) return NextResponse.json({ error: "Нельзя удалить текущий учебный аккаунт." }, { status: 409 });
 
     const { data, error } = await getSupabaseAdmin()
       .from("app_users")

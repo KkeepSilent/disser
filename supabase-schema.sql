@@ -1895,3 +1895,454 @@ begin
 end $$;
 revoke all on function public.get_google_registration(text),public.prepare_google_registration(uuid,text),public.finish_google_registration(text,text,text,text) from public,anon,authenticated;
 grant execute on function public.get_google_registration(text),public.prepare_google_registration(uuid,text),public.finish_google_registration(text,text,text,text) to service_role;
+create table public.user_stats (
+  user_id uuid primary key references public.app_users(id) on delete cascade,
+  total_trades integer not null default 0,
+  winning_trades integer not null default 0,
+  total_pnl numeric not null default 0,
+  lessons_completed integer not null default 0,
+  tests_passed integer not null default 0,
+  last_active_date date,
+  created_at timestamptz not null default now()
+);
+create table public.user_achievements (
+  user_id uuid not null references public.app_users(id) on delete cascade,
+  achievement_id text not null check(achievement_id in ('first_login','first_lesson','first_test','first_trade_success','trades_10','trades_50','streak_7','streak_30','lessons_3','tests_5')),
+  unlocked_at timestamptz not null default now(),
+  primary key(user_id,achievement_id)
+);
+create table public.user_daily_rewards (
+  user_id uuid not null references public.app_users(id) on delete cascade,
+  day_number integer not null check(day_number in (1,7,30)),
+  reward_type text not null check(reward_type in ('chart_frame','demo_balance','scenario')),
+  unlocked_at timestamptz not null default now(),
+  primary key(user_id,day_number)
+);
+create table public.user_streak (
+  user_id uuid primary key references public.app_users(id) on delete cascade,
+  current_streak integer not null default 0 check(current_streak>=0),
+  best_streak integer not null default 0 check(best_streak>=current_streak),
+  last_active_date date
+);
+alter table public.user_stats enable row level security;
+alter table public.user_achievements enable row level security;
+alter table public.user_daily_rewards enable row level security;
+alter table public.user_streak enable row level security;
+revoke all on public.user_stats,public.user_achievements,public.user_daily_rewards,public.user_streak from public,anon,authenticated;
+grant all on public.user_stats,public.user_achievements,public.user_daily_rewards,public.user_streak to service_role;
+
+create function public.refresh_account_stats(p_user_id uuid)
+returns void language plpgsql security invoker set search_path='' as $$
+declare learner text:=encode(extensions.digest('user:'||p_user_id::text,'sha256'),'hex');
+begin
+  insert into public.user_stats(user_id,total_trades,winning_trades,total_pnl,lessons_completed,tests_passed)
+  select p_user_id,
+    (select count(*) from public.trades where user_id=p_user_id and status<>'cancelled'),
+    (select count(*) from public.trades where user_id=p_user_id and status='closed' and realized_pnl>0),
+    (select coalesce(sum(realized_pnl),0) from public.trades where user_id=p_user_id and status='closed'),
+    (select count(*) from public.course_progress where learner_hash=learner and read_at is not null),
+    (select count(*) from public.course_attempts where learner_hash=learner and total>0 and score=total)
+  on conflict(user_id) do update set total_trades=excluded.total_trades,winning_trades=excluded.winning_trades,total_pnl=excluded.total_pnl,lessons_completed=excluded.lessons_completed,tests_passed=excluded.tests_passed;
+end $$;
+
+create function public.get_account_dashboard(p_token_hash text,p_days integer default 7)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare identity jsonb; uid uuid; result jsonb;
+begin
+  identity:=public.get_app_session(p_token_hash,false);
+  if identity->'user' is null then raise exception 'Требуется вход в систему.' using errcode='P0401'; end if;
+  if p_days not in (1,7,30,31) or p_days is null then raise exception 'Некорректный диапазон.' using errcode='22023'; end if;
+  uid:=(identity->'user'->>'id')::uuid;
+  perform public.refresh_account_stats(uid);
+  select jsonb_build_object('user',identity->'user','stats',to_jsonb(s)-'user_id',
+    'streak',coalesce((select to_jsonb(st)-'user_id' from public.user_streak st where st.user_id=uid),'{"current_streak":0,"best_streak":0,"last_active_date":null}'::jsonb),
+    'achievements',coalesce((select jsonb_agg(to_jsonb(a)-'user_id' order by a.unlocked_at) from public.user_achievements a where a.user_id=uid),'[]'::jsonb),
+    'daily_rewards',coalesce((select jsonb_agg(to_jsonb(r)-'user_id' order by r.day_number) from public.user_daily_rewards r where r.user_id=uid),'[]'::jsonb),
+    'history',coalesce((select jsonb_agg(to_jsonb(h) order by h.day) from (
+      select day::date::text as day,coalesce(sum(t.realized_pnl),0) as pnl,count(t.id) as trades
+      from generate_series((now() at time zone 'UTC')::date-(p_days-1),(now() at time zone 'UTC')::date,interval '1 day') day
+      left join public.trades t on t.user_id=uid and t.status='closed' and (t.closed_at at time zone 'UTC')::date=day::date group by day
+    ) h),'[]'::jsonb)) into result from public.user_stats s where s.user_id=uid;
+  return result;
+end $$;
+revoke all on function public.refresh_account_stats(uuid),public.get_account_dashboard(text,integer) from public,anon,authenticated;
+grant execute on function public.refresh_account_stats(uuid),public.get_account_dashboard(text,integer) to service_role;
+
+create function public.unlock_account_achievements(p_user_id uuid)
+returns void language plpgsql security invoker set search_path='' as $$
+declare s public.user_stats%rowtype; streak integer;
+begin
+  select * into s from public.user_stats where user_id=p_user_id;
+  if not found then return; end if;
+  select best_streak into streak from public.user_streak where user_id=p_user_id;
+  insert into public.user_achievements(user_id,achievement_id)
+  select p_user_id,id from (values
+    ('first_login',s.last_active_date is not null),('first_lesson',s.lessons_completed>=1),
+    ('first_test',s.tests_passed>=1),('first_trade_success',s.winning_trades>=1),
+    ('trades_10',s.total_trades>=10),('trades_50',s.total_trades>=50),
+    ('streak_7',coalesce(streak,0)>=7),('streak_30',coalesce(streak,0)>=30),
+    ('lessons_3',s.lessons_completed>=3),('tests_5',s.tests_passed>=5)
+  ) as candidates(id,eligible) where eligible on conflict do nothing;
+end $$;
+
+create function public.account_stats_changed() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin perform public.unlock_account_achievements(new.user_id); return new; end $$;
+create trigger account_stats_achievements after insert or update on public.user_stats for each row execute function public.account_stats_changed();
+
+create function public.record_account_activity(p_user_id uuid)
+returns void language plpgsql security invoker set search_path='' as $$
+declare today date:=(now() at time zone 'UTC')::date; previous public.user_streak%rowtype; n integer;
+begin
+  perform 1 from public.app_users where id=p_user_id for update;
+  if not found then return; end if;
+  select * into previous from public.user_streak where user_id=p_user_id;
+  if previous.last_active_date=today then return; end if;
+  n:=case when previous.last_active_date=today-1 then previous.current_streak+1 else 1 end;
+  insert into public.user_streak(user_id,current_streak,best_streak,last_active_date) values(p_user_id,n,greatest(n,coalesce(previous.best_streak,0)),today)
+    on conflict(user_id) do update set current_streak=excluded.current_streak,best_streak=excluded.best_streak,last_active_date=today;
+  perform public.refresh_account_stats(p_user_id);
+  update public.user_stats set last_active_date=today where user_id=p_user_id;
+end $$;
+
+create function public.account_session_activity() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin perform public.record_account_activity(new.user_id); return new; end $$;
+create trigger account_login_activity after insert on public.app_sessions for each row execute function public.account_session_activity();
+
+create or replace function public.get_app_session(p_token_hash text,p_renew boolean default false)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare s public.app_sessions%rowtype; u public.app_users%rowtype; renewed boolean:=false;
+begin
+  select * into s from public.app_sessions where token_hash=p_token_hash and expires_at>now();
+  if not found then return null; end if;
+  select * into u from public.app_users where id=s.user_id;
+  if not found then return null; end if;
+  if u.auth_user_id is not null and not exists(select 1 from auth.users where id=u.auth_user_id
+    and email_confirmed_at is not null and deleted_at is null and (banned_until is null or banned_until<=now())) then return null; end if;
+  if not exists(select 1 from public.user_streak where user_id=u.id and last_active_date=(now() at time zone 'UTC')::date) then
+    perform public.record_account_activity(u.id);
+    select * into u from public.app_users where id=u.id;
+  end if;
+  if p_renew and s.expires_at<now()+interval '6 days' then
+    update public.app_sessions set expires_at=now()+interval '7 days' where id=s.id and expires_at>now();
+    renewed:=found;
+  end if;
+  return jsonb_build_object('user',jsonb_build_object('id',u.id,'username',u.username,'role',u.role,'balance',u.balance),'session_renewed',renewed);
+end $$;
+revoke all on function public.unlock_account_achievements(uuid),public.account_stats_changed(),public.record_account_activity(uuid),public.account_session_activity() from public,anon,authenticated;
+grant execute on function public.unlock_account_achievements(uuid),public.account_stats_changed(),public.record_account_activity(uuid),public.account_session_activity() to service_role;
+
+create function public.award_account_rewards(p_user_id uuid)
+returns void language plpgsql security invoker set search_path='' as $$
+declare n integer; added integer;
+begin
+  perform 1 from public.app_users where id=p_user_id for update;
+  if not found then return; end if;
+  select current_streak into n from public.user_streak where user_id=p_user_id and last_active_date=(now() at time zone 'UTC')::date;
+  if n is null then return; end if;
+  if n>=1 then insert into public.user_daily_rewards(user_id,day_number,reward_type) values(p_user_id,1,'chart_frame') on conflict do nothing; end if;
+  if n>=7 then
+    insert into public.user_daily_rewards(user_id,day_number,reward_type) values(p_user_id,7,'demo_balance') on conflict do nothing;
+    get diagnostics added=row_count;
+    if added=1 then update public.app_users set balance=balance+100,updated_at=now() where id=p_user_id; end if;
+  end if;
+  if n>=30 then insert into public.user_daily_rewards(user_id,day_number,reward_type) values(p_user_id,30,'scenario') on conflict do nothing; end if;
+end $$;
+
+create or replace function public.refresh_account_stats(p_user_id uuid)
+returns void language plpgsql security invoker set search_path='' as $$
+declare learner text:=encode(extensions.digest('user:'||p_user_id::text,'sha256'),'hex');
+begin
+  perform 1 from public.app_users where id=p_user_id for update;
+  if not found then return; end if;
+  insert into public.user_stats(user_id,total_trades,winning_trades,total_pnl,lessons_completed,tests_passed)
+  select p_user_id,
+    (select count(*) from public.trades where user_id=p_user_id and status<>'cancelled'),
+    (select count(*) from public.trades where user_id=p_user_id and status='closed' and realized_pnl>0),
+    (select coalesce(sum(realized_pnl),0) from public.trades where user_id=p_user_id and status='closed'),
+    (select count(*) from public.course_progress where learner_hash=learner and read_at is not null),
+    (select count(*) from public.course_attempts where learner_hash=learner and total>0 and score=total)
+  on conflict(user_id) do update set total_trades=excluded.total_trades,winning_trades=excluded.winning_trades,total_pnl=excluded.total_pnl,lessons_completed=excluded.lessons_completed,tests_passed=excluded.tests_passed;
+end $$;
+create or replace function public.account_stats_changed() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin perform public.unlock_account_achievements(new.user_id); perform public.award_account_rewards(new.user_id); return new; end $$;
+
+create or replace function public.get_authenticated_live_state_core(
+  p_token_hash text,p_scenario_id text,p_prices jsonb default null,p_volumes jsonb default null,
+  p_action text default 'get',p_session_id uuid default null,p_candle_ticks integer default null,
+  p_asset text default null,p_quantity numeric default null,p_stop numeric default null,
+  p_expected_price numeric default null,p_trade_id uuid default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare auth jsonb; username text; result jsonb;
+begin
+  select u.username into username from public.app_users u join public.app_sessions s on s.user_id=u.id
+    where s.token_hash=p_token_hash and s.expires_at>now() for update of u;
+  if not found then raise exception 'Требуется вход в систему.' using errcode='P0401'; end if;
+  auth:=public.get_app_session(p_token_hash,true);
+  if auth is null then raise exception 'Требуется вход в систему.' using errcode='P0401'; end if;
+  if p_scenario_id='trend-reversal-reward' and not exists(select 1 from public.user_daily_rewards where user_id=(auth->'user'->>'id')::uuid and day_number=30) then
+    raise exception 'Сценарий доступен за 30 дней практики подряд.' using errcode='P0403';
+  end if;
+  begin
+    result:=public.get_live_state(username,p_scenario_id,p_prices,p_volumes,25000,p_action,p_session_id,p_candle_ticks,p_asset,p_quantity,p_stop,p_expected_price,p_trade_id);
+  exception when serialization_failure then raise exception '%',sqlerrm using errcode='P0409'; end;
+  return result||jsonb_build_object('session_renewed',auth->'session_renewed');
+end $$;
+revoke all on function public.award_account_rewards(uuid) from public,anon,authenticated;
+grant execute on function public.award_account_rewards(uuid) to service_role;
+
+create table public.user_preferences (
+  user_id uuid primary key references public.app_users(id) on delete cascade,
+  currency text not null default 'USD' check(currency in ('USD','EUR','CNY')),
+  theme text not null default 'light' check(theme in ('light','dark')),
+  date_range text not null default '7D' check(date_range in ('1D','7D','30D','1M')),
+  refresh_interval text not null default '1s' check(refresh_interval in ('1s','5s','15s'))
+);
+alter table public.user_preferences enable row level security;
+revoke all on public.user_preferences from public,anon,authenticated;
+grant all on public.user_preferences to service_role;
+
+create function public.account_preferences(p_token_hash text,p_values jsonb default null)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare identity jsonb; uid uuid; result jsonb;
+begin
+  identity:=public.get_app_session(p_token_hash,false);
+  if identity->'user' is null then raise exception 'Требуется вход в систему.' using errcode='P0401'; end if;
+  uid:=(identity->'user'->>'id')::uuid;
+  if p_values is not null then
+    if jsonb_typeof(p_values)<>'object' or (p_values-'currency'-'theme'-'date_range'-'refresh_interval')<>'{}'::jsonb
+      or not (p_values ?& array['currency','theme','date_range','refresh_interval'])
+      or p_values->>'currency' is null or p_values->>'currency' not in ('USD','EUR','CNY')
+      or p_values->>'theme' is null or p_values->>'theme' not in ('light','dark')
+      or p_values->>'date_range' is null or p_values->>'date_range' not in ('1D','7D','30D','1M')
+      or p_values->>'refresh_interval' is null or p_values->>'refresh_interval' not in ('1s','5s','15s') then raise exception 'Проверьте настройки аккаунта.' using errcode='22023'; end if;
+    insert into public.user_preferences(user_id,currency,theme,date_range,refresh_interval)
+    values(uid,p_values->>'currency',p_values->>'theme',p_values->>'date_range',p_values->>'refresh_interval')
+    on conflict(user_id) do update set currency=excluded.currency,theme=excluded.theme,date_range=excluded.date_range,refresh_interval=excluded.refresh_interval;
+  else insert into public.user_preferences(user_id) values(uid) on conflict do nothing; end if;
+  select to_jsonb(p)-'user_id' into result from public.user_preferences p where user_id=uid;
+  return result;
+end $$;
+
+create or replace function public.get_account_dashboard(p_token_hash text,p_days integer default 7)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare identity jsonb; uid uuid; result jsonb;
+begin
+  identity:=public.get_app_session(p_token_hash,false);
+  if identity->'user' is null then raise exception 'Требуется вход в систему.' using errcode='P0401'; end if;
+  if p_days not between 1 and 31 or p_days is null then raise exception 'Некорректный диапазон.' using errcode='22023'; end if;
+  uid:=(identity->'user'->>'id')::uuid;
+  perform public.refresh_account_stats(uid);
+  select jsonb_build_object('user',jsonb_build_object('id',u.id,'username',u.username,'role',u.role,'balance',u.balance),'stats',to_jsonb(s)-'user_id',
+    'streak',coalesce((select to_jsonb(st)-'user_id' from public.user_streak st where st.user_id=uid),'{"current_streak":0,"best_streak":0,"last_active_date":null}'::jsonb),
+    'achievements',coalesce((select jsonb_agg(to_jsonb(a)-'user_id' order by a.unlocked_at) from public.user_achievements a where a.user_id=uid),'[]'::jsonb),
+    'daily_rewards',coalesce((select jsonb_agg(to_jsonb(r)-'user_id' order by r.day_number) from public.user_daily_rewards r where r.user_id=uid),'[]'::jsonb),
+    'history',coalesce((select jsonb_agg(to_jsonb(h) order by h.day) from (
+      select day::date::text as day,coalesce(sum(t.realized_pnl),0) as pnl,count(t.id) as trades
+      from generate_series((now() at time zone 'UTC')::date-(p_days-1),(now() at time zone 'UTC')::date,interval '1 day') day
+      left join public.trades t on t.user_id=uid and t.status='closed' and (t.closed_at at time zone 'UTC')::date=day::date group by day
+    ) h),'[]'::jsonb)) into result from public.user_stats s join public.app_users u on u.id=s.user_id where s.user_id=uid;
+  return result;
+end $$;
+revoke all on function public.account_preferences(text,jsonb) from public,anon,authenticated;
+grant execute on function public.account_preferences(text,jsonb) to service_role;
+alter table public.staff_accounts drop constraint staff_accounts_role_check;
+alter table public.staff_accounts add constraint staff_accounts_role_check check(role in ('admin','moderator','organizer','support'));
+create function public.manage_staff_account(p_token_hash text,p_target uuid,p_values jsonb default '{}'::jsonb,p_delete boolean default false)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare actor public.staff_accounts%rowtype; target public.staff_accounts%rowtype;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('staff-account-management',0));
+  select a.* into actor from public.staff_accounts a join public.staff_sessions s on s.staff_id=a.id
+    where s.token_hash=p_token_hash and s.expires_at>now() and not a.disabled and a.role='admin' for update of a;
+  if not found then raise exception 'Недостаточно прав для этого действия.' using errcode='P0403'; end if;
+  if p_values is null or jsonb_typeof(p_values)<>'object' or (p_values-'username'-'password_hash'-'role'-'disabled')<>'{}'::jsonb then raise exception 'Проверьте данные сотрудника.' using errcode='22023'; end if;
+  if p_target is null then
+    insert into public.staff_accounts(username,password_hash,role) values(p_values->>'username',p_values->>'password_hash',p_values->>'role') returning * into target;
+  else
+    select * into target from public.staff_accounts where id=p_target for update;
+    if not found then raise exception 'Сотрудник не найден.' using errcode='P0002'; end if;
+    if target.id=actor.id and (p_delete or coalesce((p_values->>'disabled')::boolean,false) or (p_values ? 'role' and p_values->>'role'<>actor.role)) then
+      raise exception 'Нельзя удалить, отключить или понизить собственный аккаунт.' using errcode='P0409';
+    end if;
+    if target.role='admin' and not target.disabled and (p_delete or coalesce((p_values->>'disabled')::boolean,false) or (p_values ? 'role' and p_values->>'role'<>'admin'))
+      and (select count(*) from public.staff_accounts where role='admin' and not disabled)<=1 then raise exception 'Нельзя отключить последнего администратора.' using errcode='P0409'; end if;
+    if p_delete then delete from public.staff_accounts where id=p_target; return jsonb_build_object('ok',true); end if;
+    update public.staff_accounts set username=coalesce(p_values->>'username',username),password_hash=coalesce(p_values->>'password_hash',password_hash),
+      role=coalesce(p_values->>'role',role),disabled=coalesce((p_values->>'disabled')::boolean,disabled) where id=p_target returning * into target;
+    if p_values ? 'role' or p_values ? 'password_hash' or target.disabled then delete from public.staff_sessions where staff_id=p_target; end if;
+  end if;
+  return jsonb_build_object('account',jsonb_build_object('id',target.id,'username',target.username,'role',target.role,'disabled',target.disabled));
+end $$;
+revoke all on function public.manage_staff_account(text,uuid,jsonb,boolean) from public,anon,authenticated;
+grant execute on function public.manage_staff_account(text,uuid,jsonb,boolean) to service_role;
+
+drop index public.staff_single_admin;
+
+create index trades_user_closed_profit_idx on public.trades(user_id,closed_at desc) where status='closed';
+create function public.get_leaderboard(p_token_hash text,p_page integer default 1)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare result jsonb;
+begin
+  if public.get_app_session(p_token_hash,false) is null then raise exception 'Требуется вход в систему.' using errcode='P0401'; end if;
+  if p_page is null or p_page not between 1 and 10000 then raise exception 'Проверьте параметры списка.' using errcode='22023'; end if;
+  with profits as (
+    select user_id,coalesce(sum(realized_pnl),0) as total_pnl,max(closed_at) filter(where realized_pnl>0) as last_profitable_trade_at
+    from public.trades where status='closed' group by user_id
+  ), ranked as (
+    select row_number() over(order by u.balance desc,coalesce(p.total_pnl,0) desc,p.last_profitable_trade_at desc nulls last,u.username,u.id) as rank,
+      u.username,u.balance,coalesce(p.total_pnl,0) as total_pnl,p.last_profitable_trade_at
+    from public.app_users u left join profits p on p.user_id=u.id
+    where u.auth_user_id is null or exists(select 1 from auth.users a where a.id=u.auth_user_id and a.email_confirmed_at is not null and a.deleted_at is null and (a.banned_until is null or a.banned_until<=now()))
+  ) select jsonb_build_object('leaders',coalesce((select jsonb_agg(to_jsonb(r) order by r.rank) from (select * from ranked order by rank offset (p_page-1)*20 limit 20) r),'[]'::jsonb),
+    'total',(select count(*) from ranked),'page',p_page) into result;
+  return result;
+end $$;
+revoke all on function public.get_leaderboard(text,integer) from public,anon,authenticated;
+grant execute on function public.get_leaderboard(text,integer) to service_role;
+
+create table public.tournaments (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check(length(trim(title)) between 3 and 120),
+  event_date date not null check(event_date between '2000-01-01'::date and '2100-12-31'::date),
+  created_by uuid references public.staff_accounts(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index tournaments_date_idx on public.tournaments(event_date,id);
+create index tournaments_creator_idx on public.tournaments(created_by);
+create table public.tournament_registrations (
+  tournament_id uuid not null references public.tournaments(id) on delete cascade,
+  user_id uuid not null references public.app_users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key(tournament_id,user_id)
+);
+create index tournament_registrations_user_idx on public.tournament_registrations(user_id);
+alter table public.tournaments enable row level security;
+alter table public.tournament_registrations enable row level security;
+revoke all on public.tournaments,public.tournament_registrations from public,anon,authenticated;
+grant all on public.tournaments,public.tournament_registrations to service_role;
+
+create function public.list_tournaments(p_token_hash text,p_status text default 'active',p_query text default '',p_page integer default 1)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare identity jsonb; uid uuid; today date:=(now() at time zone 'UTC')::date; result jsonb;
+begin
+  identity:=public.get_app_session(p_token_hash,false);
+  if identity is null then raise exception 'Требуется вход в систему.' using errcode='P0401'; end if;
+  uid:=(identity->'user'->>'id')::uuid;
+  if p_status is null or p_status not in ('active','upcoming','past') or p_query is null or length(p_query)>100 or p_page is null or p_page not between 1 and 10000 then raise exception 'Проверьте параметры списка.' using errcode='22023'; end if;
+  with filtered as (
+    select t.id,t.title,t.event_date,
+      (select count(*) from public.tournament_registrations r where r.tournament_id=t.id) as participants,
+      exists(select 1 from public.tournament_registrations r where r.tournament_id=t.id and r.user_id=uid) as registered
+    from public.tournaments t where position(lower(trim(p_query)) in lower(t.title))>0
+      and case p_status when 'active' then t.event_date=today when 'upcoming' then t.event_date>today else t.event_date<today end
+  ) select jsonb_build_object('tournaments',coalesce((select jsonb_agg(to_jsonb(r) order by r.event_date,r.id) from (select * from filtered order by event_date,id offset (p_page-1)*12 limit 12) r),'[]'::jsonb),
+    'total',(select count(*) from filtered),'page',p_page,'today',today) into result;
+  return result;
+end $$;
+
+create function public.register_for_tournament(p_token_hash text,p_tournament_id uuid,p_register boolean default true)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare identity jsonb; uid uuid; event public.tournaments%rowtype;
+begin
+  identity:=public.get_app_session(p_token_hash,false);
+  if identity is null then raise exception 'Требуется вход в систему.' using errcode='P0401'; end if;
+  uid:=(identity->'user'->>'id')::uuid;
+  select * into event from public.tournaments where id=p_tournament_id for share;
+  if not found then raise exception 'Турнир не найден.' using errcode='P0002'; end if;
+  if p_register is null then raise exception 'Проверьте параметры регистрации.' using errcode='22023'; end if;
+  if p_register then
+    if event.event_date<(now() at time zone 'UTC')::date then raise exception 'Регистрация на прошедший турнир закрыта.' using errcode='P0409'; end if;
+    insert into public.tournament_registrations(tournament_id,user_id) values(event.id,uid) on conflict do nothing;
+  else delete from public.tournament_registrations where tournament_id=event.id and user_id=uid; end if;
+  return jsonb_build_object('registered',p_register);
+end $$;
+
+create function public.manage_tournament(p_token_hash text,p_target uuid,p_title text default null,p_event_date date default null,p_delete boolean default false)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare actor public.staff_accounts%rowtype; event public.tournaments%rowtype;
+begin
+  select a.* into actor from public.staff_accounts a join public.staff_sessions s on s.staff_id=a.id
+    where s.token_hash=p_token_hash and s.expires_at>now() and not a.disabled and a.role in ('admin','organizer') for share of a;
+  if not found then raise exception 'Недостаточно прав для этого действия.' using errcode='P0403'; end if;
+  if p_target is null then
+    insert into public.tournaments(title,event_date,created_by) values(trim(p_title),p_event_date,actor.id) returning * into event;
+  else
+    select * into event from public.tournaments where id=p_target for update;
+    if not found then raise exception 'Турнир не найден.' using errcode='P0002'; end if;
+    if actor.role<>'admin' and event.created_by is distinct from actor.id then raise exception 'Можно изменять только свои турниры.' using errcode='P0403'; end if;
+    if p_delete then delete from public.tournaments where id=p_target; return jsonb_build_object('ok',true); end if;
+    update public.tournaments set title=trim(p_title),event_date=p_event_date,updated_at=now() where id=p_target returning * into event;
+  end if;
+  return jsonb_build_object('tournament',jsonb_build_object('id',event.id,'title',event.title,'event_date',event.event_date));
+end $$;
+revoke all on function public.list_tournaments(text,text,text,integer),public.register_for_tournament(text,uuid,boolean),public.manage_tournament(text,uuid,text,date,boolean) from public,anon,authenticated;
+grant execute on function public.list_tournaments(text,text,text,integer),public.register_for_tournament(text,uuid,boolean),public.manage_tournament(text,uuid,text,date,boolean) to service_role;
+
+create schema if not exists app_private;
+revoke all on schema app_private from public,anon,authenticated;
+grant usage on schema app_private to service_role;
+create function app_private.leaderboard_auth_visible(p_id uuid)
+returns boolean language sql security definer set search_path='' as $$
+  select exists(select 1 from auth.users where id=p_id and email_confirmed_at is not null and deleted_at is null and (banned_until is null or banned_until<=now()));
+$$;
+revoke all on function app_private.leaderboard_auth_visible(uuid) from public,anon,authenticated;
+grant execute on function app_private.leaderboard_auth_visible(uuid) to service_role;
+create or replace function public.get_leaderboard(p_token_hash text,p_page integer default 1)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare result jsonb;
+begin
+  if public.get_app_session(p_token_hash,false) is null then raise exception 'Требуется вход в систему.' using errcode='P0401'; end if;
+  if p_page is null or p_page not between 1 and 10000 then raise exception 'Проверьте параметры списка.' using errcode='22023'; end if;
+  with profits as (
+    select user_id,coalesce(sum(realized_pnl),0) as total_pnl,max(closed_at) filter(where realized_pnl>0) as last_profitable_trade_at
+    from public.trades where status='closed' group by user_id
+  ), ranked as (
+    select row_number() over(order by u.balance desc,coalesce(p.total_pnl,0) desc,p.last_profitable_trade_at desc nulls last,u.username,u.id) as rank,
+      u.username,u.balance,coalesce(p.total_pnl,0) as total_pnl,p.last_profitable_trade_at
+    from public.app_users u left join profits p on p.user_id=u.id
+    where u.auth_user_id is null or app_private.leaderboard_auth_visible(u.auth_user_id)
+  ) select jsonb_build_object('leaders',coalesce((select jsonb_agg(to_jsonb(r) order by r.rank) from (select * from ranked order by rank offset (p_page-1)*20 limit 20) r),'[]'::jsonb),
+    'total',(select count(*) from ranked),'page',p_page) into result;
+  return result;
+end $$;
+
+alter table public.user_daily_rewards add column reward_key text;
+update public.user_daily_rewards set reward_key=case day_number when 1 then 'first_login' when 7 then 'streak_7' when 30 then 'streak_30' end;
+alter table public.user_daily_rewards alter column reward_key set not null;
+alter table public.user_daily_rewards drop constraint user_daily_rewards_pkey;
+alter table public.user_daily_rewards alter column day_number drop not null;
+alter table public.user_daily_rewards add primary key(user_id,reward_key);
+alter table public.user_daily_rewards add constraint user_daily_rewards_key_check check(reward_key in ('first_login','first_lesson','first_test','first_trade_success','trades_10','trades_50','streak_7','streak_30','lessons_3','tests_5'));
+alter table public.user_daily_rewards drop constraint user_daily_rewards_reward_type_check;
+alter table public.user_daily_rewards add constraint user_daily_rewards_reward_type_check check(reward_type in ('chart_frame','demo_balance','scenario','cosmetic'));
+create or replace function public.award_account_rewards(p_user_id uuid)
+returns void language plpgsql security invoker set search_path='' as $$
+declare n integer; added integer;
+begin
+  perform 1 from public.app_users where id=p_user_id for update;
+  if not found then return; end if;
+  select current_streak into n from public.user_streak where user_id=p_user_id and last_active_date=(now() at time zone 'UTC')::date;
+  if n>=1 then insert into public.user_daily_rewards(user_id,day_number,reward_type,reward_key) values(p_user_id,1,'chart_frame','first_login') on conflict do nothing; end if;
+  if n>=7 then
+    insert into public.user_daily_rewards(user_id,day_number,reward_type,reward_key) values(p_user_id,7,'demo_balance','streak_7') on conflict do nothing;
+    get diagnostics added=row_count;
+    if added=1 then update public.app_users set balance=balance+100,updated_at=now() where id=p_user_id; end if;
+  end if;
+  if n>=30 then insert into public.user_daily_rewards(user_id,day_number,reward_type,reward_key) values(p_user_id,30,'scenario','streak_30') on conflict do nothing; end if;
+  insert into public.user_daily_rewards(user_id,day_number,reward_type,reward_key)
+    select p_user_id,null,'cosmetic',achievement_id from public.user_achievements
+    where user_id=p_user_id and achievement_id in ('first_lesson','first_test','first_trade_success','trades_10','trades_50','lessons_3','tests_5') on conflict do nothing;
+end $$;
+create function public.account_achievement_reward() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin perform public.award_account_rewards(new.user_id); return new; end $$;
+create trigger account_achievement_reward after insert on public.user_achievements for each row execute function public.account_achievement_reward();
+insert into public.user_daily_rewards(user_id,day_number,reward_type,reward_key)
+  select user_id,null,'cosmetic',achievement_id from public.user_achievements
+  where achievement_id in ('first_lesson','first_test','first_trade_success','trades_10','trades_50','lessons_3','tests_5') on conflict do nothing;
+revoke all on function public.account_achievement_reward() from public,anon,authenticated;
+grant execute on function public.account_achievement_reward() to service_role;

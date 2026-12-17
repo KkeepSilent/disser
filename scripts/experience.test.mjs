@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { loadTs } from "./learning-tools.mjs";
+const { initialLanguage } = loadTs("src/lib/translations.ts");
+assert.equal(initialLanguage("en-US"),"en"); assert.equal(initialLanguage("ru-RU"),"ru"); assert.equal(initialLanguage("de-DE"),"ru");
+assert.equal(initialLanguage("en-US","ru"),"ru"); assert.equal(initialLanguage("ru-RU","en"),"en");
+const { achievementCatalog,rewardCatalog }=loadTs("src/lib/account.ts");
+assert.equal(rewardCatalog.length,10); assert.equal(new Set(rewardCatalog.map(item=>item.id)).size,10);
+assert.deepEqual(rewardCatalog.map(item=>item.id),achievementCatalog.map(item=>item.id));
+assert.equal(rewardCatalog.filter(item=>item.type==="cosmetic").length,7);assert.equal(rewardCatalog.filter(item=>item.type==="demo_balance").length,1);
+const { tournamentInput }=loadTs("src/lib/tournaments.ts");
+for(const date of ["2026-02-30","2026-13-01","2026-01-00","not-a-date"])assert.throws(()=>tournamentInput({title:"Test tournament",event_date:date}));
+assert.equal(tournamentInput({title:" Valid title ",event_date:"2026-12-16"}).title,"Valid title");
+console.log("PASS: system language and explicit choice; ten unique rewards, seven cosmetics, one cash bonus; tournament date validation.");

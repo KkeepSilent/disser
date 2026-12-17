@@ -5,6 +5,7 @@ import { useState } from "react";
 import { LogOut } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import type { StaffUser } from "@/lib/server/staff-auth";
+import { staffRoleLabels } from "@/lib/staff-roles";
 
 export function LogoutButton({ mode = "user" }: { mode?: "user" | "staff" }) {
   const { t } = useLanguage();
@@ -37,7 +38,7 @@ export function LogoutButton({ mode = "user" }: { mode?: "user" | "staff" }) {
 export function StaffSessionControls({ staff }: { staff: StaffUser | null }) {
   const { t } = useLanguage();
   return <div className="flex flex-wrap items-center gap-3">
-    {staff && <Link href="/admin" className="inline-flex min-h-11 w-44 items-center text-sm font-semibold text-steel underline underline-offset-2"><span className="truncate" title={`${staff.username} · ${t(staff.role === "admin" ? "Администратор" : "Модератор")}`}>{staff.username} · {t(staff.role === "admin" ? "Администратор" : "Модератор")}</span></Link>}
+    {staff && <Link href="/admin" className="inline-flex min-h-11 w-44 items-center text-sm font-semibold text-steel underline underline-offset-2"><span className="truncate" title={`${staff.username} · ${t(staffRoleLabels[staff.role])}`}>{staff.username} · {t(staffRoleLabels[staff.role])}</span></Link>}
     <LogoutButton />
   </div>;
 }

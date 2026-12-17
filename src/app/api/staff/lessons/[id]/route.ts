@@ -1,11 +1,11 @@
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
-import { HttpError, json, requireStaff, sameOrigin, staffError } from "@/lib/server/staff-auth";
+import { HttpError, json, requireStaffRoles, sameOrigin, staffError } from "@/lib/server/staff-auth";
 import { validateLesson } from "@/lib/learning";
 
 export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     sameOrigin(request);
-    const staff = await requireStaff();
+    const staff = await requireStaffRoles(["admin", "moderator"]);
     const { id } = await context.params;
     const body = await request.json();
     if (!Number.isInteger(body?.version) || body.version < 1) throw new HttpError(400, "Обновите редактор урока.");

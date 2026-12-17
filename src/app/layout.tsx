@@ -5,6 +5,7 @@ import { LanguageProvider } from "@/components/LanguageProvider";
 import { siteUrl } from "@/lib/site";
 import { ErrorMonitoring } from "@/components/ErrorMonitoring";
 import { SiteFooter } from "@/components/SiteFooter";
+import { PreferencesProvider } from "@/components/PreferencesProvider";
 
 const inter = Inter({ subsets: ["latin", "cyrillic"], variable: "--font-body", display: "swap" });
 const playfair = Playfair_Display({ subsets: ["latin", "cyrillic"], variable: "--font-heading", display: "swap" });
@@ -28,8 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ru" suppressHydrationWarning className={`${inter.variable} ${playfair.variable}`}>
-      <head><script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.classList.toggle('dark',localStorage.getItem('trademind_theme')==='dark')}catch{}" }} /></head>
-      <body><LanguageProvider><ErrorMonitoring enabled={Boolean(process.env.SENTRY_DSN)} />{children}<SiteFooter /></LanguageProvider></body>
+      <body><PreferencesProvider><LanguageProvider><ErrorMonitoring enabled={Boolean(process.env.SENTRY_DSN)} />{children}<SiteFooter /></LanguageProvider></PreferencesProvider></body>
     </html>
   );
 }

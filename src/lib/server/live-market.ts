@@ -71,7 +71,7 @@ export async function liveResponse(input: LiveInput, action = "get", request: Re
       headers: { "Cache-Control": "no-store" }
     });
   }
-  if (data.api_error) return NextResponse.json({ error: data.api_error, needs_initialization: data.api_code === "P0002" }, { status: data.api_status, headers: { "Cache-Control": "no-store", ...(data.api_status === 429 ? { "Retry-After": "60" } : {}) } });
+  if (data.api_error) return NextResponse.json({ error: data.api_error, needs_initialization: data.api_code === "P0002" }, { status: data.api_code === "P0403" ? 403 : data.api_status, headers: { "Cache-Control": "no-store", ...(data.api_status === 429 ? { "Retry-After": "60" } : {}) } });
   if (data.session_renewed) await setSessionCookie(token, request);
   const state = { ...data };
   delete state.session_renewed;

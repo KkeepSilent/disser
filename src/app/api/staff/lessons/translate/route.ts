@@ -1,13 +1,13 @@
 import { translateLesson, type LessonLanguage } from "@/lib/lesson-translation";
 import { translateTexts } from "@/lib/server/translate-lesson";
-import { HttpError, json, requireStaff, sameOrigin, staffError } from "@/lib/server/staff-auth";
+import { HttpError, json, requireStaffRoles, sameOrigin, staffError } from "@/lib/server/staff-auth";
 
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
-    await requireStaff();
+    await requireStaffRoles(["admin", "moderator"]);
     const body = await request.json();
     if (body?.source !== "ru" && body?.source !== "en") throw new HttpError(400, "Выберите язык оригинала.");
     try {

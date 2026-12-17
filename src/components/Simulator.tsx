@@ -1,4 +1,5 @@
 "use client";
+import { ContentPreview } from "@/components/ContentPreview";
 
 import { useLanguage } from "@/components/LanguageProvider";
 import { MentorPanel } from "@/components/MentorPanel";
@@ -13,6 +14,9 @@ import { analyzeTrade } from "@/lib/mentor";
 import { getChartScale } from "@/lib/chart";
 import type { Language } from "@/lib/translations";
 import type { Candle, MentorFeedback, Trade, TradeSide } from "@/lib/types";
+import type { AccountDashboard } from "@/lib/account";
+import { usePreferences } from "@/components/PreferencesProvider";
+import { refreshMilliseconds } from "@/lib/preferences";
 
 const JOURNAL_PAGE_SIZE = 5;
 
@@ -68,7 +72,17 @@ type LiveState = {
 
 export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedback, practiceLessonId }: SimulatorProps) {
   const { t, language, formatMoney, formatPercent, formatSignedMoney } = useLanguage();
+  const { preferences } = usePreferences();
+  const pollMilliseconds = refreshMilliseconds(preferences.refresh_interval);
   const [scenarioId, setScenarioId] = useState(scenarios[0].id);
+  const [rewards, setRewards] = useState<AccountDashboard["daily_rewards"]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/account/daily-rewards", { signal: controller.signal, cache: "no-store" }).then(async response => {
+      if (response.ok) setRewards((await response.json()).daily_rewards);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [userId]);
   const [quantity, setQuantity] = useState("");
   const [quantityEdited, setQuantityEdited] = useState(false);
   const [stopLoss, setStopLoss] = useState("");
@@ -119,7 +133,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
   const practiceRisk = balance > 0 && parsedStop !== null ? ((Math.abs(currentPrice - parsedStop) + currentPrice * .0004) * parsedQuantity + Math.round(estimatedFee * 100) / 100 + Math.round(parsedStop * parsedQuantity * .001 * 100) / 100) / balance * 100 : Infinity;
   const practiceError = practiceLessonId ? entryReason.trim().length < 10 ? "Запишите причину входа: минимум 10 символов." : parsedStop === null ? "Для учебной практики задайте стоп-лосс." : practiceRisk > 3 ? "Учебный риск с издержками выше 3%. Уменьшите количество или расстояние до стопа." : null : null;
   const tradeDisabled = !hasSnapshot || !connected || loading || pending || closingTradeIds.length > 0 || marketFinished || Boolean(practiceError || quantityError || fundsError || liquidityError || !userId || stopValueError);
-  const tradeReason = loading ? "Загружаем данные из базы…" : !connected ? "Нет свежих данных. Ожидаем соединения…" : marketFinished ? "Сеанс завершён." : quantityError ?? fundsError ?? liquidityError ?? practiceError;
+  const tradeReason = loading ? "" : !connected ? "Нет свежих данных. Ожидаем соединения…" : marketFinished ? "Сеанс завершён." : quantityError ?? fundsError ?? liquidityError ?? practiceError;
 
   const applyState = useCallback((data: LiveState) => {
     const timestamp = Date.parse(data.snapshot_at);
@@ -180,7 +194,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
       }
     }
     void poll();
-    const timer = setInterval(() => void poll(), 1000);
+    const timer = setInterval(() => void poll(), pollMilliseconds);
     const onVisible = () => { if (document.visibilityState === "visible") void poll(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -189,7 +203,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
       pollController.current?.abort();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [scenarioId, userId, applyState, practiceLessonId]);
+  }, [scenarioId, userId, applyState, practiceLessonId, pollMilliseconds]);
 
   useEffect(() => {
     if (!hasSnapshot || quantityEdited || currentPrice <= 0) return;
@@ -272,14 +286,14 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
           }}
           value={scenarioId}
         >
-          {scenarios.map((item) => <option key={item.id} value={item.id}>{t(item.title)} · {item.asset}</option>)}
+          {scenarios.filter(item => !item.requiredReward || rewards.some(reward => reward.day_number === item.requiredReward)).map((item) => <option key={item.id} value={item.id}>{t(item.title)} · {item.asset}</option>)}
         </select>
       </div>
 
       <div className="grid items-stretch gap-4 lg:grid-cols-[1fr_280px]" data-testid="market-workspace">
-        {hasSnapshot ? <TradingChart key={scenarioId} candles={visibleCandles} asset={scenario.asset} price={currentPrice} openTrades={openTrades} /> : (
+        {hasSnapshot ? <TradingChart key={scenarioId} candles={visibleCandles} asset={scenario.asset} price={currentPrice} openTrades={openTrades} rewardFrame={rewards.some(reward => reward.reward_type === "chart_frame")} /> : (
           <div className="grid h-[400px] place-items-center rounded-md bg-paper/50 p-3 text-sm text-muted lg:h-auto lg:min-h-[400px]" role="status">
-            {loading ? t("Загружаем котировки…") : t("Котировки недоступны")}
+            {loading ? <ContentPreview count={2} /> : t("Котировки недоступны")}
           </div>
         )}
 
@@ -345,7 +359,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
           <Activity className="text-steel" size={17} />
           <h3 className="font-semibold">{t("Журнал сделок")} · {scenario.asset}</h3>
         </div>
-        {loading ? <div className="px-4 py-5 text-sm text-muted">{t("Загружаем журнал…")}</div> : visibleTrades.length === 0 ? (
+        {loading ? <ContentPreview count={2} /> : visibleTrades.length === 0 ? (
           <div className="flex items-center gap-2 px-4 py-5 text-sm text-muted"><PlayCircle size={18} />{t("Сделок в этом сценарии пока нет.")}</div>
         ) : (
           <ul className="divide-y divide-ink/10" aria-label={t("Сделки")}>

@@ -9,6 +9,7 @@ import { getChartScale, type ChartTrade } from "@/lib/chart";
 import { candleViewport, panCandleViewport, zoomCandleViewport, shiftPriceDomain, initialChartViewport, MIN_CANDLE_SPACING, MAX_CANDLE_SPACING, CHART_LEFT_MARGIN } from "@/lib/chart-viewport";
 
 type ChartProps = {
+  rewardFrame?: boolean;
   candles: Candle[]; asset: string; price: number;
   openTrades: (ChartTrade & { id: string; side: string })[];
 };
@@ -17,7 +18,7 @@ const UP = "var(--chart-up)", DOWN = "var(--chart-down)", GRID = "var(--chart-gr
 const AVERAGES = [{ period: 7, key: "ma7", color: "var(--chart-ma-fast)" }, { period: 25, key: "ma25", color: "var(--chart-ma-mid)" }, { period: 99, key: "ma99", color: "var(--chart-ma-slow)" }] as const;
 type DragState = { pointerId: number; x: number; y: number; referenceTime: string; endOffset: number; step: number; priceDomain: [number, number] | null; priceHeight: number };
 
-export function TradingChart({ candles, asset, price, openTrades }: ChartProps) {
+export function TradingChart({ candles, asset, price, openTrades, rewardFrame = false }: ChartProps) {
   const { t, language } = useLanguage();
   const root = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
@@ -137,7 +138,7 @@ export function TradingChart({ candles, asset, price, openTrades }: ChartProps) 
     if (event.target !== event.currentTarget) return;
     const actions: Record<string, () => void> = { ArrowLeft: () => move(-5), ArrowRight: () => move(5), "+": () => zoom(4), "=": () => zoom(4), "-": () => zoom(-4), Home: reset };
     if (actions[event.key]) { event.preventDefault(); actions[event.key](); }
-  }} className="relative h-[400px] min-w-0 overflow-hidden rounded-md bg-white text-ink shadow-sm lg:h-auto lg:min-h-[400px]" role="group" aria-label={`${t("Свечной график")} ${asset}. ${t("Цена")}: ${quote(price)}`} data-testid="trading-chart" data-visible-from={range.from} data-visible-to={range.to} data-candle-spacing={range.step} data-follow-live={range.following}>
+  }} className={`relative h-[400px] min-w-0 overflow-hidden rounded-md bg-white text-ink shadow-sm lg:h-auto lg:min-h-[400px] ${rewardFrame ? "ring-2 ring-accent/40" : ""}`} role="group" aria-label={`${t("Свечной график")} ${asset}. ${t("Цена")}: ${quote(price)}`} data-testid="trading-chart" data-reward-frame={rewardFrame} data-visible-from={range.from} data-visible-to={range.to} data-candle-spacing={range.step} data-follow-live={range.following}>
     <p id={`${syncId}-help`} className="sr-only">{t("Стрелки перемещают график, плюс и минус меняют масштаб, Home возвращает к текущей цене.")} {candle && `${t("Открытие")}: ${quote(candle.open)}. ${t("Максимум")}: ${quote(candle.high)}. ${t("Минимум")}: ${quote(candle.low)}. ${t("Закрытие")}: ${quote(candle.close)}.`}</p>
     <div className="absolute inset-0 flex flex-col">
       <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-olive/10 px-3 py-1 text-xs">

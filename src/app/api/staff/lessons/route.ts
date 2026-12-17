@@ -1,10 +1,10 @@
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
-import { HttpError, json, requireStaff, sameOrigin, staffError } from "@/lib/server/staff-auth";
+import { HttpError, json, requireStaffRoles, sameOrigin, staffError } from "@/lib/server/staff-auth";
 import { validateLesson } from "@/lib/learning";
 
 export async function GET() {
   try {
-    await requireStaff();
+    await requireStaffRoles(["admin", "moderator"]);
     const { data, error } = await getSupabaseAdmin().from("course_lessons").select("id,slug,position,duration_minutes,published,version,content,quiz").order("position").order("slug");
     if (error) throw error;
     return json({ lessons: data });
@@ -13,7 +13,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
-    const staff = await requireStaff();
+    const staff = await requireStaffRoles(["admin", "moderator"]);
     let value;
     try { value = validateLesson(await request.json()); } catch (error) { throw new HttpError(400, error instanceof Error ? error.message : "Некорректный урок."); }
     const { data, error } = await getSupabaseAdmin().from("course_lessons").insert({ ...value, updated_by: staff.id }).select("id,version").single();

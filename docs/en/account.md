@@ -1,0 +1,19 @@
+# Account, rewards and preferences
+
+S35–S39, 16 December 2026. `/account` and `/account/settings` require a learner session. The shared header links to the simulator, learning and account pages.
+
+Account statistics are recalculated from the user's saved trades and course results. Realised P&L includes closed trades and excludes rewards and open-position equity. A passed quiz requires all answers to be correct; repeated successful attempts count separately.
+
+S45 adds seven cosmetic rewards for the other achievements, making ten rewards in total; no additional cash bonuses. Theme now comes only from the profile, not browser storage. See [S40–S46](staff-tournaments.md).
+
+Activity uses calendar days in UTC. Successful sign-in or authenticated simulator/course/account access starts an active day. Repeated requests do not extend the streak. Missing a day restarts the current streak; the best streak and previously unlocked achievements remain. Historical visits before this feature cannot be reconstructed.
+
+Ten achievements cover first sign-in, lesson, quiz and profitable trade; 10/50 trades; 7/30 consecutive days; 3 lessons and 5 passed quizzes. Rewards are granted once per account: day 1 adds a chart frame, day 7 credits $100 virtual balance atomically, day 30 unlocks the Trend reversal scenario. Server checks prevent early scenario access and concurrent double-crediting.
+
+Preferences persist in the database: display currency USD/EUR/CNY, light/dark theme, account-chart period and screen refresh interval 1/5/15 seconds. Trading calculations and chart prices remain in USD. Conversion changes display amounts only; unavailable rates fall back to clearly labelled USD. `1D` means today, `7D`/`30D` are trailing calendar days, `1M` means the current calendar month. Changing polling frequency does not change market speed or skip server stop checks.
+
+The authenticated rates endpoint caches one validated USD snapshot for 60 seconds and derives all supported base currencies from it. The [open ExchangeRate-API](https://www.exchangerate-api.com/docs/free) needs no key, updates daily and requires attribution. The widget shows its data date and source link.
+
+Tables and internal RPCs are server-only with RLS and no anon/authenticated grants. Ownership is determined by the app session; submitted user IDs cannot select another account. Preference writes require same-origin and have a 20/minute/IP limit. Apply the new migrations in order and redeploy the app; no new environment keys are required.
+
+Tests cover database rollback fixtures, two isolated HTTP accounts, persisted settings, concurrent rewards, validation and real exchange rates. See [the full Russian implementation guide](../ru/account.md) for commands, scope and proposed next tasks.

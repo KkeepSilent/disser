@@ -4,6 +4,8 @@
 
 - `app_users` — users, balance, role
 - `app_sessions` — user sessions
+- `tournaments`, `tournament_registrations` — staff-authored calendar events and unique learner registrations, server-only access
+- `user_stats`, `user_streak`, `user_achievements`, `user_daily_rewards`, `user_preferences` — server-only account statistics, activity, rewards and settings; see [account guide](account.md)
 - `google_signup_requests` — one-use Google registration proof hashes, linked Auth user and 10-minute expiry; service-role access only
 - `simulation_sessions` — simulation sessions with price path
 - `trades` — trade journal

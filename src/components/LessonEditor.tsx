@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
-import { staffRequest } from "@/components/StaffDashboard";
+import { staffRequest } from "@/lib/staff-request";
 import type { EditableLesson, EditableQuestion, LessonMaterial } from "@/lib/learning";
 
 const emptyMaterial = (): LessonMaterial => ({ title: "", description: "", goal: "", sections: [{ title: "", paragraphs: [""] }], example: "", exercise: [""] });

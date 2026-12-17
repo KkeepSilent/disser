@@ -4,6 +4,17 @@
 
 | Route | Method | Description |
 |---|---|---|
+| `/api/leaderboard` | GET | Learner-authenticated, balance/P&L ranking with pagination |
+| `/api/tournaments` | GET | Learner-authenticated UTC date groups, title search and pagination |
+| `/api/tournaments/[id]/register` | POST/DELETE | Register/cancel the current learner, same-origin |
+| `/api/staff/tournaments` | GET/POST | Admin or organiser; organisers manage their own events |
+| `/api/staff/tournaments/[id]` | PATCH/DELETE | Admin or the creating organiser |
+| `/api/account/stats` | GET | Own statistics and daily realised P&L |
+| `/api/account/achievements` | GET | All 10 achievements and unlock status |
+| `/api/account/streak` | GET | Current and best UTC streak |
+| `/api/account/daily-rewards` | GET | Granted account rewards |
+| `/api/account/preferences` | GET/PUT | Own validated preferences; writes require same-origin |
+| `/api/exchange-rates?base=USD` | GET | Authenticated reference rates; USD/EUR/CNY, 60-second cache |
 | `/api/trades` | GET/POST | Trades list and creation |
 | `/api/trades/[id]/close` | POST | Close trade |
 | `/api/market/live` | GET | Live market state |

@@ -2,6 +2,7 @@
 
 import { AppHeader } from "@/components/AppHeader";
 import { GettingStarted } from "@/components/GettingStarted";
+import { ExchangeRateWidget } from "@/components/ExchangeRateWidget";
 import { SimulatorBoundary } from "@/components/SimulatorBoundary";
 import { useState } from "react";
 import { Simulator } from "@/components/Simulator";
@@ -16,6 +17,7 @@ export function TradeApp({ user, staff, practiceLessonId }: { user: AppUser; sta
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
       <AppHeader username={user.username} balance={balance} staff={staff} />
+      <ExchangeRateWidget />
       <GettingStarted userId={user.id} />
         <SimulatorBoundary><Simulator
           feedback={feedback}

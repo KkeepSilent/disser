@@ -19,5 +19,12 @@ export const scenarios: Scenario[] = [
     description: "Высокая волатильность и отрицательный дрейф без гарантированного движения вниз.",
     lessonFocus: "Ограничивать убыток и не увеличивать позицию на эмоциях.",
     startPrice: 1900, drift: -0.00002, volatility: 0.002, baseVolume: 45, candleTicks: 15
+  },
+  {
+    id: "trend-reversal-reward", title: "Смена тренда", asset: "BTC", requiredReward: 30,
+    description: "Импульсы и возвраты меняют направление движения. Доступно за 30 дней практики.",
+    lessonFocus: "Пересматривать план при изменении структуры рынка.",
+    startPrice: 67000, drift: 0, volatility: 0.0014, baseVolume: 18, candleTicks: 15,
+    eventProfile: { probability: 0.025, amplitude: 0.012, reversion: 0.07 }
   }
 ];

@@ -3,8 +3,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
+import type { StaffRole } from "@/lib/staff-roles";
 
-export type StaffUser = { id: string; username: string; role: "admin" | "moderator" };
+export type StaffUser = { id: string; username: string; role: StaffRole };
 export const STAFF_COOKIE = "trademind_staff";
 export const SESSION_SECONDS = 8 * 60 * 60;
 export const digestToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -45,6 +46,11 @@ export async function requireStaff(adminOnly = false) {
   const staff = await getStaff();
   if (!staff) throw new HttpError(401, "Войдите в кабинет управления.");
   if (adminOnly && staff.role !== "admin") throw new HttpError(403, "Доступно только администратору.");
+  return staff;
+}
+export async function requireStaffRoles(roles: readonly StaffRole[]) {
+  const staff = await requireStaff();
+  if (!roles.includes(staff.role)) throw new HttpError(403, "Недостаточно прав для этого действия.");
   return staff;
 }
 export async function createStaffSession(staffId: string, passwordHash: string, request: Request) {

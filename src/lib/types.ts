@@ -9,6 +9,7 @@ export type Candle = {
 };
 
 export type Scenario = {
+  requiredReward?: number;
   id: string;
   title: string;
   asset: string;

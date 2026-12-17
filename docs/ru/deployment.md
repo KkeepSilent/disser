@@ -1,5 +1,7 @@
 # Развёртывание
 
+Для S40–S46 добавьте серверный `ADMIN_API_KEY` в Vercel Environment Variables и выполните новый деплой. Локальный ключ находится в игнорируемом `.local/admin-api-key.txt`; не публикуйте его и не добавляйте `NEXT_PUBLIC_`. [Подробности изменений](staff-tournaments.md).
+
 Next.js работает на Vercel serverless, состояние рынка хранит Supabase.
 
 ## Документация на GitHub Pages

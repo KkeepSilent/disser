@@ -1,4 +1,5 @@
 "use client";
+import { ContentPreview } from "@/components/ContentPreview";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AdaptiveReview } from "@/components/AdaptiveReview";
@@ -50,7 +51,7 @@ export function CourseLessonList() {
     <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">{t("Учебный маршрут")}</h2><p className="text-sm text-muted">{t("Изучите материал и проверьте себя.")}</p></div><BookOpen className="text-steel" size={22} /></div>
     {!loading && lessons.length > 0 && <div className="mb-5"><p className="mb-2 text-sm text-muted">{t("Завершено этапов")}: {completed} / {lessons.length}. {t("Урок → тест → практика → следующий этап.")}</p><progress aria-label={t("Прогресс курса")} value={completed} max={lessons.length} className="h-2 w-full accent-accent" /></div>}
     {!loading && <AssessmentPanel summaries={assessments} canFinal={lessons.length > 0 && completed === lessons.length} onComplete={() => setRetry(value => value + 1)} />}
-    {loading && <p role="status" className="py-5 text-muted">{t("Загружаем уроки…")}</p>}
+    {loading && <ContentPreview count={4} />}
     {error && <div role="alert" className="mb-4 rounded-md bg-coral/10 p-3 text-sm text-coral-deep">{t(error)} <button type="button" onClick={() => setRetry(n => n + 1)} className="underline">{t("Повторить")}</button></div>}
     {!loading && !error && !lessons.length && <p>{t("Уроки скоро появятся.")}</p>}
     <div className="grid items-start gap-3 md:grid-cols-2">
