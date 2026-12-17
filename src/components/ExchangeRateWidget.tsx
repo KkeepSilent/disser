@@ -1,4 +1,5 @@
 "use client";
+import { clientExchangeRates } from "@/lib/client-exchange-rates";
 import { ContentPreview } from "@/components/ContentPreview";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -10,9 +11,8 @@ export function ExchangeRateWidget() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/exchange-rates?base=USD", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]) });
-        if (!response.ok) throw new Error();
-        setData(await response.json()); setFailed(false);
+        const data = await clientExchangeRates(); if (controller.signal.aborted) return;
+        setData(data); setFailed(false);
       } catch { if (!controller.signal.aborted) setFailed(true); }
     }
     void load(); const timer = setInterval(() => void load(), 60000);

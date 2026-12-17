@@ -66,6 +66,7 @@ export async function liveResponse(input: LiveInput, action = "get", request: Re
   });
   if (error) {
     if (error.code === "P0401") return unauthorized();
+    if (!error.code || /fetch failed|abort|timeout/i.test(error.message)) return NextResponse.json({ error: "Соединение с сервером временно недоступно." }, { status: 503, headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({ error: error.message, needs_initialization: error.code === "P0002" }, {
       status: error.code === "P0403" ? 403 : ["40001", "P0409", "P0002"].includes(error.code) || error.message.includes("Недостаточно") ? 409 : 400,
       headers: { "Cache-Control": "no-store" }

@@ -8,8 +8,15 @@ const cachedUsdRates = unstable_cache(async () => {
   return parseExchangeRates(await response.json());
 }, ["trademind-exchange-rates-v1"], { revalidate: 60 });
 let pending: ReturnType<typeof cachedUsdRates> | null = null;
+let snapshot: { data: Awaited<ReturnType<typeof cachedUsdRates>>; until: number } | null = null;
 export async function fetchExchangeRates(base: string) {
   const currency = currencyInput(base);
-  pending ??= cachedUsdRates().finally(() => { pending = null; });
+  if (snapshot && Date.now() < snapshot.until) return rebaseExchangeRates(snapshot.data, currency);
+  // Next's cache revalidates in the background. Pin one public USD snapshot for
+  // a minute so simultaneous USD/EUR/CNY requests cannot mix cache generations.
+  pending ??= cachedUsdRates().then(data => {
+    snapshot = { data, until: Date.now() + 60000 };
+    return data;
+  }).finally(() => { pending = null; });
   return rebaseExchangeRates(await pending, currency);
 }

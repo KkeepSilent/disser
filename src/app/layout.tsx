@@ -1,3 +1,4 @@
+import { pageBootstrap } from "@/lib/server/bootstrap";
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
@@ -22,14 +23,15 @@ export const metadata: Metadata = {
   openGraph: { title: "TradeMind Education", description: "Учебный тренажёр торговых решений и управления риском.", images: ["/opengraph-image"], type: "website", url: "/" }
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const bootstrap = await pageBootstrap();
   return (
-    <html lang="ru" suppressHydrationWarning className={`${inter.variable} ${playfair.variable}`}>
-      <body><PreferencesProvider><LanguageProvider><ErrorMonitoring enabled={Boolean(process.env.SENTRY_DSN)} />{children}<SiteFooter /></LanguageProvider></PreferencesProvider></body>
+    <html lang="ru" suppressHydrationWarning className={`${inter.variable} ${playfair.variable}${bootstrap.preferences?.theme === "dark" ? " dark" : ""}`}>
+      <body><PreferencesProvider initial={bootstrap.preferences}><LanguageProvider><ErrorMonitoring enabled={Boolean(process.env.SENTRY_DSN)} />{children}<SiteFooter /></LanguageProvider></PreferencesProvider></body>
     </html>
   );
 }

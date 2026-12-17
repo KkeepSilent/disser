@@ -6,12 +6,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   try {
     sameOrigin(request); await requireStaffRoles(["admin", "organizer"]);
     let value; try { value = tournamentInput(await request.json()); } catch (error) { throw new HttpError(400, error instanceof Error ? error.message : "Проверьте данные турнира."); }
-    return json(await tournamentRpc("manage_tournament", { p_token_hash: digestToken((await cookies()).get(STAFF_COOKIE)?.value ?? ""), p_target: tournamentId((await context.params).id), p_title: value.title, p_event_date: value.event_date }));
+    return json(await tournamentRpc("save_tournament", { p_token_hash: digestToken((await cookies()).get(STAFF_COOKIE)?.value ?? ""), p_target: tournamentId((await context.params).id), p_values: value }));
   } catch (error) { return staffError(error); }
 }
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     sameOrigin(request); await requireStaffRoles(["admin", "organizer"]);
-    return json(await tournamentRpc("manage_tournament", { p_token_hash: digestToken((await cookies()).get(STAFF_COOKIE)?.value ?? ""), p_target: tournamentId((await context.params).id), p_delete: true }));
+    return json(await tournamentRpc("save_tournament", { p_token_hash: digestToken((await cookies()).get(STAFF_COOKIE)?.value ?? ""), p_target: tournamentId((await context.params).id), p_values: null, p_delete: true }));
   } catch (error) { return staffError(error); }
 }

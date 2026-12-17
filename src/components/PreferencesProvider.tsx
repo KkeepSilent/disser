@@ -1,4 +1,5 @@
 "use client";
+import { clientExchangeRates } from "@/lib/client-exchange-rates";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { defaultPreferences, type UserPreferences } from "@/lib/preferences";
 import type { ExchangeRates } from "@/lib/exchange-rates";
@@ -10,26 +11,17 @@ const PreferencesContext = createContext<{
 function applyTheme(theme: UserPreferences["theme"]) {
   document.documentElement.classList.toggle("dark", theme === "dark");
 }
-export function PreferencesProvider({ children }: { children: React.ReactNode }) {
-  const [preferences, setPreferences] = useState(defaultPreferences), [authenticated, setAuthenticated] = useState(false), [pending, setPending] = useState(false);
+export function PreferencesProvider({ children, initial }: { children: React.ReactNode; initial?: UserPreferences | null }) {
+  const [preferences, setPreferences] = useState(initial ?? defaultPreferences), [authenticated, setAuthenticated] = useState(Boolean(initial)), [pending, setPending] = useState(false);
   const [rates, setRates] = useState<ExchangeRates | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch("/api/account/preferences", { signal: controller.signal, cache: "no-store" }).then(async response => {
-      if (!response.ok) return;
-      const { preferences: saved } = await response.json();
-      if (!controller.signal.aborted) { setPreferences(saved); setAuthenticated(true); applyTheme(saved.theme); }
-    }).catch(() => undefined);
-    return () => controller.abort();
-  }, []);
+  useEffect(() => { setPreferences(initial ?? defaultPreferences); setAuthenticated(Boolean(initial)); applyTheme(initial?.theme ?? defaultPreferences.theme); }, [initial]);
   useEffect(() => {
     if (!authenticated || preferences.currency === "USD") return;
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/exchange-rates?base=USD", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]) });
-        if (!response.ok) throw new Error();
-        setRates(await response.json());
+        const data = await clientExchangeRates(); if (controller.signal.aborted) return;
+        setRates(data);
       } catch { if (!controller.signal.aborted) setRates(null); }
     }
     void load(); const timer = setInterval(() => void load(), 60000);

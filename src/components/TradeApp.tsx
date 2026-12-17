@@ -20,6 +20,7 @@ export function TradeApp({ user, staff, practiceLessonId }: { user: AppUser; sta
       <ExchangeRateWidget />
       <GettingStarted userId={user.id} />
         <SimulatorBoundary><Simulator
+          initialRewards={user.rewards}
           feedback={feedback}
           balance={balance}
           onBalanceChange={setBalance}

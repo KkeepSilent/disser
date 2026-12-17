@@ -4,7 +4,8 @@ import { ContentPreview } from "@/components/ContentPreview";
 import { useLanguage } from "@/components/LanguageProvider";
 import { MentorPanel } from "@/components/MentorPanel";
 import { TradingTerms } from "@/components/TradingTerms";
-import { TradingChart } from "@/components/TradingChart";
+import dynamic from "next/dynamic";
+const TradingChart = dynamic(() => import("@/components/TradingChart").then(module => module.TradingChart), { ssr: false, loading: () => <div className="min-h-[400px] animate-pulse rounded-lg bg-paper" /> });
 import Link from "next/link";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -47,6 +48,7 @@ type SimulatorProps = {
   onBalanceChange: (balance: number) => void;
   onFeedback: (feedback: MentorFeedback[]) => void;
   practiceLessonId?: string;
+  initialRewards?: AccountDashboard["daily_rewards"];
 };
 
 type LiveState = {
@@ -70,19 +72,20 @@ type LiveState = {
   execution_terms?: { fee_rate: number; spread_bps: number; max_slippage_bps: number; liquidity_quantity: number; max_notional: number };
 };
 
-export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedback, practiceLessonId }: SimulatorProps) {
+export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedback, practiceLessonId, initialRewards }: SimulatorProps) {
   const { t, language, formatMoney, formatPercent, formatSignedMoney } = useLanguage();
   const { preferences } = usePreferences();
   const pollMilliseconds = refreshMilliseconds(preferences.refresh_interval);
   const [scenarioId, setScenarioId] = useState(scenarios[0].id);
-  const [rewards, setRewards] = useState<AccountDashboard["daily_rewards"]>([]);
+  const [rewards, setRewards] = useState<AccountDashboard["daily_rewards"]>(initialRewards ?? []);
   useEffect(() => {
+    if (initialRewards) { setRewards(initialRewards); return; }
     const controller = new AbortController();
     void fetch("/api/account/daily-rewards", { signal: controller.signal, cache: "no-store" }).then(async response => {
       if (response.ok) setRewards((await response.json()).daily_rewards);
     }).catch(() => undefined);
     return () => controller.abort();
-  }, [userId]);
+  }, [userId, initialRewards]);
   const [quantity, setQuantity] = useState("");
   const [quantityEdited, setQuantityEdited] = useState(false);
   const [stopLoss, setStopLoss] = useState("");
@@ -290,7 +293,9 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
         </select>
       </div>
 
-      <div className="grid items-stretch gap-4 lg:grid-cols-[1fr_280px]" data-testid="market-workspace">
+      <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]" data-testid="chart-and-mentor">
+        <div className="relative min-w-0"><div className="lg:absolute lg:inset-0 lg:overflow-y-auto lg:rounded-lg"><MentorPanel feedback={feedback} /></div></div>
+      <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_250px] xl:grid-cols-[minmax(0,1fr)_280px]" data-testid="market-workspace">
         {hasSnapshot ? <TradingChart key={scenarioId} candles={visibleCandles} asset={scenario.asset} price={currentPrice} openTrades={openTrades} rewardFrame={rewards.some(reward => reward.reward_type === "chart_frame")} /> : (
           <div className="grid h-[400px] place-items-center rounded-md bg-paper/50 p-3 text-sm text-muted lg:h-auto lg:min-h-[400px]" role="status">
             {loading ? <ContentPreview count={2} /> : t("Котировки недоступны")}
@@ -351,9 +356,9 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
         </div>
       </div>
 
+      </div>
     </section>
-    <div className="grid min-w-0 items-stretch gap-5 lg:grid-cols-2" data-testid="simulation-review">
-      <MentorPanel feedback={feedback} />
+    <div className="min-w-0" data-testid="simulation-review">
       <section className="panel min-w-0 overflow-hidden rounded-lg" aria-label={t("Журнал сделок")}>
         <div className="flex items-center gap-2 border-b border-ink/10 px-4 py-3">
           <Activity className="text-steel" size={17} />

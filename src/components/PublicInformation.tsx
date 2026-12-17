@@ -24,7 +24,7 @@ export function PublicInformation({ title, sections, introduction, showContents 
   return <main className="mx-auto min-h-screen max-w-4xl px-4 py-6 sm:px-6">
     <header className="panel mb-6 flex items-center justify-between gap-4 rounded-lg p-5"><Link className="font-display text-xl font-semibold" href="/">TradeMind Education</Link><LanguageToggle /></header>
     <article className="panel min-w-0 space-y-6 rounded-lg p-5 sm:p-6">
-      <div><h1 className="text-3xl">{title[language]}</h1><p className="mt-3 text-sm text-steel"><time dateTime="2026-12-14">{language === "ru" ? "Редакция от 14 декабря 2026 года" : "Last updated: 14 December 2026"}</time> · KkeepSilent</p></div>
+      <div><h1 className="text-3xl">{title[language]}</h1><p className="mt-3 text-sm text-steel"><time dateTime="2026-12-17">{language === "ru" ? "Редакция от 17 декабря 2026 года" : "Last updated: 17 December 2026"}</time> · KkeepSilent</p></div>
       {introduction && <p className="leading-7 text-muted"><ContactText text={introduction[language]} /></p>}
       {showContents && <nav aria-label={language === "ru" ? "Содержание документа" : "Document contents"} className="rounded-md bg-paper p-4"><h2 className="mb-2 text-lg">{language === "ru" ? "Содержание" : "Contents"}</h2><ol className="grid gap-x-5 gap-y-1 text-sm sm:grid-cols-2">{sections.map((section, index) => <li key={section.id ?? index}><a className="inline-flex min-h-11 items-center text-steel underline" href={`#${section.id ?? `document-section-${index + 1}`}`}>{section.title[language]}</a></li>)}</ol></nav>}
       {sections.map((section, index) => <section id={section.id ?? `document-section-${index + 1}`} className="scroll-mt-6" key={section.id ?? index}>

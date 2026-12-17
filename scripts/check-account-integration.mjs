@@ -53,7 +53,7 @@ try {
   const eur=await call("/api/exchange-rates?base=EUR","GET",undefined,jars[0]);assert.equal(eur.status,200);assert.equal(eur.data.rates.EUR,1);assert.equal(eur.data.fetched_at,usd.data.fetched_at);
   console.log("PASS: account API guards/isolation, all achievement states, real frame reward, locked scenario, persisted preferences after logout/login, date range, CSRF/validation, concurrent day-seven reward exactly once, actual FX provider and shared cache.");
 } finally {
-  for(const jar of jars)if(jar.cookie)await call("/api/auth/logout","POST",{},jar);
+  for(const jar of jars)if(jar.cookie)try{await call("/api/auth/logout","POST",{},jar);}catch{/* DB fixture cleanup must still run if the local server stopped. */}
   for(const id of users)ok(await db.from("app_users").delete().eq("id",id).like("username",`qa_account_%_${suffix}`));
   const hash=createHash("sha256").update(address).digest("hex");ok(await db.from("request_rate_limits").delete().in("key_hash",["login","account-preferences"].map(scope=>`${scope}:${hash}`)));
 }

@@ -14,7 +14,7 @@ const lessonTitles: Record<string, string> = { "risk-basics": "Риск до д�
 export function MentorPanel({ feedback }: MentorPanelProps) {
   const { t } = useLanguage();
   return (
-    <section className="panel min-w-0 rounded-lg p-5" aria-label={t("Наставник")}>
+    <section className="panel min-h-full min-w-0 rounded-lg p-5" aria-label={t("Наставник")}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">{t("Наставник")}</h2>

@@ -17,3 +17,16 @@ The authenticated rates endpoint caches one validated USD snapshot for 60 second
 Tables and internal RPCs are server-only with RLS and no anon/authenticated grants. Ownership is determined by the app session; submitted user IDs cannot select another account. Preference writes require same-origin and have a 20/minute/IP limit. Apply the new migrations in order and redeploy the app; no new environment keys are required.
 
 Tests cover database rollback fixtures, two isolated HTTP accounts, persisted settings, concurrent rewards, validation and real exchange rates. See [the full Russian implementation guide](../ru/account.md) for commands, scope and proposed next tasks.
+## 17 December 2026 update
+
+Account settings now support changing a site password. Email/Google users verify their current Supabase password or a one-time email code; legacy learners verify bcrypt. All application sessions are revoked after a change. The existing SMTP configuration is reused.
+
+The header bell stores per-user notifications for rewards, Earn and tournament prizes. Publishing a unique `policy_versions` row creates a policy-update notification; editing a file alone does not publish one.
+
+`/storage` provides virtual BTC, ETH, SOL, XMR, XRP, LTC, TON, POL, BNB and TRX. Public CoinGecko quotes are batched and refreshed every five minutes. Quotes older than six minutes cannot execute buys or sells. Transactions lock the account and atomically update cash, holdings and an idempotent order ledger. These are virtual assets with no deposits or withdrawals.
+
+Fixed annual APR: BTC 0.1%, ETH 1.5%, SOL 2%, XMR 0.2%, XRP 0.5%, LTC 0.3%, TON 1.8%, POL 2%, BNB 1%, TRX 1.2%. Earn accrues in the same coin for actual placement seconds using a 365-day year. Daily payments go to available coins without compounding, rounded down to 18 decimal places. UTC daily buckets prevent duplicate payments and account for partial days/unstaking. Supabase pg_cron job `trademind-daily-economy` runs at `0 0 * * *` (GMT/UTC), independently of browser activity or Vercel. Inspect `cron.job_run_details` for failures; trusted server retries use `settle_daily_economy()`.
+
+Page bootstrap combines session, preferences and reward flags in one request-scoped server render. Duplicate initial preference/reward fetches and currency fetches are removed; the chart library is loaded separately and navigation no longer prefetches all account routes. Development compilation time is separate from production loading speed.
+
+Validation: `node scripts/check-economy-integration.mjs` and rolled-back `scripts/check-economy-database.sql`.

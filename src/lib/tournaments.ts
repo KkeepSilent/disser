@@ -1,8 +1,11 @@
-export type Tournament = { id: string; title: string; event_date: string; participants: number; registered: boolean };
+export type Tournament = { id: string; title: string; event_date: string; participants: number; registered: boolean; description: string; participant_limit: number | null; prize_type: "none" | "virtual" | "external"; prize_pool: number; prizes: number[]; settled_at: string | null; results?: { place: number; username: string; pnl: number; prize: number }[] };
 export const tournamentTabs = [{ value: "active", title: "Действующие" }, { value: "upcoming", title: "Предстоящие" }, { value: "past", title: "Прошедшие" }] as const;
 export function tournamentInput(value: unknown) {
-  const data = value as { title?: unknown; event_date?: unknown } | null;
+  const data = value as Record<string, unknown> | null;
   const title = typeof data?.title === "string" ? data.title.trim() : "", date = typeof data?.event_date === "string" ? data.event_date : "";
   if (title.length < 3 || title.length > 120 || !/^20\d{2}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) throw new Error("Укажите название от 3 до 120 символов и корректную дату турнира.");
-  return { title, event_date: date };
+  const description = data?.description ?? "", prize_type = data?.prize_type ?? "none", prize_pool = data?.prize_pool ?? 0, prizes = data?.prizes ?? [], participant_limit = data?.participant_limit ?? null;
+  if (typeof description !== "string" || description.length > 4000 || !["none", "virtual", "external"].includes(String(prize_type)) || typeof prize_pool !== "number" || !Number.isFinite(prize_pool) || prize_pool < 0 || prize_pool > 1e9 || Math.abs(prize_pool * 100 - Math.round(prize_pool * 100)) > 1e-5 || !Array.isArray(prizes) || prizes.length > 100 || prizes.some(p => typeof p !== "number" || !Number.isFinite(p) || p <= 0 || p > 1e9 || Math.abs(p * 100 - Math.round(p * 100)) > 1e-5) || (participant_limit !== null && (typeof participant_limit !== "number" || !Number.isInteger(participant_limit) || participant_limit < 1 || participant_limit > 100000))) throw new Error("Проверьте призы и количество участников.");
+  if (prizes.reduce((a, b) => a + b, 0) > prize_pool + 1e-6 || (prize_type === "none" && (prize_pool !== 0 || prizes.length)) || (prize_type !== "none" && (prize_pool <= 0 || !prizes.length))) throw new Error("Сумма призов должна быть не больше призового пула.");
+  return { title, event_date: date, description, prize_type, prize_pool, prizes, participant_limit };
 }

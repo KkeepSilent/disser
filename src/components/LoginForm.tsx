@@ -24,7 +24,7 @@ export function LoginForm({ initialError = "" }: { initialError?: string }) {
   }
   return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-8"><section className="panel rounded-lg p-6">
     <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase text-steel">TradeMind Education</p><h1 className="mt-1 text-2xl font-semibold">{t("Вход в симулятор")}</h1></div><LanguageToggle /></div>
-    <p className="mb-5 text-sm text-muted">{t("Введите логин или подтверждённый email и пароль, заданный при регистрации на сайте.")}</p>
+
     <GoogleLoginButton disabled={pending} />
     <div className="my-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-ink/10" />{t("или")}<span className="h-px flex-1 bg-ink/10" /></div>
     <form onSubmit={submit} className="space-y-4">
@@ -33,7 +33,7 @@ export function LoginForm({ initialError = "" }: { initialError?: string }) {
       {error && <p id="login-error" role="alert" className="rounded-md bg-coral/10 p-3 text-sm text-coral-deep">{t(error)}</p>}
       <button disabled={pending} className="h-11 w-full rounded-md bg-accent font-semibold text-white disabled:opacity-50">{t(pending ? "Проверяем…" : "Войти")}</button>
     </form>
-    <p className="mt-3 text-xs leading-5 text-muted">{t("Пароль сайта может отличаться от пароля вашей почты. Пароль Gmail и пароль приложения SMTP здесь не используются.")}</p>
+
     <Link href="/auth/confirm" className="mt-3 inline-flex min-h-11 items-center text-sm text-accent underline">{t("Подтвердить email")}</Link>
     <Link href="/auth/signup" className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-accent/30 px-4 font-semibold text-accent">{t("Создать аккаунт")}</Link>
     <Link href="/demo" className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-accent/30 px-4 font-semibold text-accent">{t("Попробовать без регистрации")}</Link>

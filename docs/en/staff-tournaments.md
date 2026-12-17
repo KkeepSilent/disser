@@ -14,3 +14,10 @@ S40–S46, 16 December 2026.
 - Card previews replace loading text; the 404 uses an ASCII cat holding a dollar coin and a localised home link.
 
 Migrations were applied to the connected database. Redeploy Vercel with server-only `ADMIN_API_KEY`. Role, tournament, account and reward checks pass; Opera capture failed, so visual acceptance remains manual. See [the full Russian report and proposed next tasks](../ru/staff-tournaments.md).
+## Tournament update, 17 December 2026
+
+Administrators and organisers configure a description, prize pool in USD, ordered prize amounts, virtual/external/no-prize type and optional participant limit. Concurrent registration cannot exceed capacity. Organisers still manage only their own events.
+
+Events last one UTC calendar day. Ranking uses net realised profit from trades opened during that day and no earlier than registration, and closed before the day's end. Ties use the earliest last profitable close (no profitable closes last), registration time, then UUID. No closed trades score zero. Prize-array index zero is first place; only existing places are paid. Unallocated pool funds are not redistributed. Dates/prizes cannot change once an event with participants has started.
+
+The midnight UTC pg_cron job finalises past events, records results, credits virtual prizes and creates notifications in one transaction. Locked event rows and `settled_at` prevent duplicate awards. External prizes are not automatically paid. Finalised events cannot be edited or deleted via the interface. Prize credits are excluded from trading P&L.

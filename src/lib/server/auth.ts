@@ -1,4 +1,6 @@
 import "server-only";
+import { pageBootstrap } from "@/lib/server/bootstrap";
+import type { AccountDashboard } from "@/lib/account";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
@@ -11,6 +13,7 @@ export type AppUser = {
   username: string;
   role: "admin" | "user";
   balance: number;
+  rewards?: AccountDashboard["daily_rewards"];
 };
 
 type DemoUser = AppUser & { demo_reset_at: string | null };
@@ -103,7 +106,7 @@ export async function requireUser(request?: Request): Promise<AppUser | null> {
 }
 
 export async function getPageUser() {
-  const user = await requireUser();
+  const { user } = await pageBootstrap();
   if (!user) redirect("/login");
   return user;
 }
@@ -136,6 +139,7 @@ export function errorResponse(error: unknown) {
     : typeof error === "object" && error !== null && "message" in error && typeof error.message === "string"
       ? error.message
       : "Не удалось выполнить запрос к базе данных.";
+  if (/fetch failed|abort|timeout/i.test(message)) return NextResponse.json({ error: "Соединение с сервером временно недоступно." }, { status: 503 });
   const status = message.includes("SUPABASE_URL") || message.includes("SUPABASE_SERVICE_ROLE_KEY") || message.includes("SUPABASE_SECRET_KEY") ? 503 : 500;
   return NextResponse.json({ error: message }, { status });
 }

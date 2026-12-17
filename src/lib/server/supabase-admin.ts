@@ -18,6 +18,10 @@ export function getSupabaseAdmin() {
 
   if (!adminClient) {
     adminClient = createClient(url, serviceRoleKey, {
+      global: { fetch: (input, init) => fetch(input, {
+        ...init,
+        signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000)
+      }) },
       auth: {
         autoRefreshToken: false,
         detectSessionInUrl: false,
