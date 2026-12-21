@@ -1,4 +1,5 @@
 "use client";
+import { localeOf } from "@/lib/translations";
 import { Bell, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -23,8 +24,8 @@ export function NotificationBell() {
       {!items.length && !error && <p className="py-4 text-sm text-muted">{t("Уведомлений пока нет")}</p>}<ul className="divide-y divide-ink/10">{items.map(item => <li key={item.id} className={`py-3 text-sm ${item.read_at ? "text-muted" : "font-medium"}`}>
         {item.kind === "reward" ? <Link href="/account">{t(item.data.type === "demo_balance" ? "Бонус за вход" : item.data.key === "first_login" ? "Награда за первый вход" : "Получена награда")}{item.data.amount ? ` · +${formatMoney(Number(item.data.amount))}` : ""}</Link>
           : item.kind === "tournament" ? <Link href="/tournaments">{t("Приз турнира")}: {item.data.title} · #{item.data.place} · +{formatMoney(Number(item.data.amount))}</Link>
-          : item.kind === "earn" ? <Link href="/storage">Earn: +{Number(item.data.quantity).toLocaleString(language === "en" ? "en-US" : "ru-RU", { maximumSignificantDigits: 10 })} {item.data.symbol}</Link>
+          : item.kind === "earn" ? <Link href="/storage">Earn: +{Number(item.data.quantity).toLocaleString(localeOf(language), { maximumSignificantDigits: 10 })} {item.data.symbol}</Link>
           : <Link href="/privacy">{t("Обновлены политики сайта")}</Link>}
-        <time className="mt-1 block text-xs text-muted" dateTime={item.created_at}>{new Date(item.created_at).toLocaleString(language === "en" ? "en-US" : "ru-RU")}</time></li>)}</ul></section>}
+        <time className="mt-1 block text-xs text-muted" dateTime={item.created_at}>{new Date(item.created_at).toLocaleString(localeOf(language))}</time></li>)}</ul></section>}
   </div>;
 }

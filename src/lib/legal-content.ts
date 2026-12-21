@@ -1,7 +1,12 @@
 import type { InformationSection } from "@/components/PublicInformation";
 import { SUPPORT_EMAIL } from "@/lib/public-contact";
+import { legalKazakh } from "@/lib/legal-content-kk";
 
-const text = (ru: string, en: string) => ({ ru, en });
+// Казахский текст берётся из legal-content-kk.ts по русскому оригиналу; без перевода показывается русский.
+const text = (ru: string, en: string) => {
+  const kk = legalKazakh[ru.split(SUPPORT_EMAIL).join("{email}")]?.split("{email}").join(SUPPORT_EMAIL);
+  return kk ? { ru, en, kk } : { ru, en };
+};
 const relatedPolicies = [
   { href: "/privacy", label: text("Политика конфиденциальности", "Privacy policy") },
   { href: "/terms", label: text("Условия использования", "Terms of use") },
@@ -147,7 +152,7 @@ export const cookieSections: InformationSection[] = [
       caption: text("Локальные настройки TradeMind Education", "TradeMind Education local preferences"),
       headers: [text("Ключ", "Key"), text("Содержимое", "Contents"), text("Управление", "Control")],
       rows: [
-        [text("trademind-language", "trademind-language"), text("Выбор русского или английского языка", "Russian or English language choice"), text("Переключатель языка или очистка данных сайта", "Language switch or clearing site data")],
+        [text("trademind-language", "trademind-language"), text("Выбор русского, казахского или английского языка", "Russian, Kazakh or English language choice"), text("Переключатель языка или очистка данных сайта", "Language switch or clearing site data")],
         [text("trademind-introduction:<id>", "trademind-introduction:<id>"), text("Отметка о закрытии вводной подсказки для аккаунта", "Introduction-dismissal preference for an account"), text("Очистка данных сайта; отметка может различаться для разных аккаунтов", "Clearing site data; the preference may differ between accounts")]
       ]
     }

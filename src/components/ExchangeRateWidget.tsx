@@ -1,4 +1,5 @@
 "use client";
+import { localeOf } from "@/lib/translations";
 import { clientExchangeRates } from "@/lib/client-exchange-rates";
 import { ContentPreview } from "@/components/ContentPreview";
 import { useEffect, useState } from "react";
@@ -18,9 +19,9 @@ export function ExchangeRateWidget() {
     void load(); const timer = setInterval(() => void load(), 60000);
     return () => { controller.abort(); clearInterval(timer); };
   }, []);
-  const number = (value: number) => value.toLocaleString(language === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 4 });
+  const number = (value: number) => value.toLocaleString(localeOf(language), { maximumFractionDigits: 4 });
   return <aside aria-label={t("Курсы валют")} className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-md bg-paper px-3 py-2 text-xs text-muted">
-    <p>{t("Курсы валют")}: {data ? `1 USD = ${number(data.rates.EUR)} EUR · ${number(data.rates.CNY)} CNY` : failed ? t("Курсы временно недоступны.") : <ContentPreview compact />}{data && <> · {t("Данные от")} {new Date(data.updated_at).toLocaleDateString(language === "en" ? "en-US" : "ru-RU", { timeZone: "UTC" })}</>}{failed && data && <> · {t("Не удалось обновить курсы")}</>}</p>
+    <p>{t("Курсы валют")}: {data ? `1 USD = ${number(data.rates.EUR)} EUR · ${number(data.rates.CNY)} CNY` : failed ? t("Курсы временно недоступны.") : <ContentPreview compact />}{data && <> · {t("Данные от")} {new Date(data.updated_at).toLocaleDateString(localeOf(language), { timeZone: "UTC" })}</>}{failed && data && <> · {t("Не удалось обновить курсы")}</>}</p>
     <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer" className="underline">Rates by ExchangeRate-API</a>
   </aside>;
 }

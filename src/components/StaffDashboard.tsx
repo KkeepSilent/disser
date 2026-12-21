@@ -1,4 +1,5 @@
 "use client";
+import { pick } from "@/lib/translations";
 import { ContentPreview } from "@/components/ContentPreview";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -53,7 +54,7 @@ export function StaffDashboard({ staff }: { staff: StaffUser }) {
     {["admin", "moderator"].includes(staff.role) && tab === "lessons" && (editing ? <LessonEditor key={editing === "new" ? "new" : `${editing.id}:${editing.version}`} lesson={editing === "new" ? undefined : editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />
       : <section className="panel rounded-lg p-5"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">{t("Уроки и тесты")}</h2><button className="min-h-11 rounded-md bg-accent px-4 text-white" onClick={() => setEditing("new")}>{t("Добавить урок")}</button></div>
         {loading && <ContentPreview count={4} />}
-        <div className="grid gap-3 md:grid-cols-2">{lessons.map(lesson => <article key={lesson.id} className="rounded-md border border-ink/15 p-4"><h3 className="font-semibold">{lesson.content[language].title}</h3><p className="mt-1 text-sm text-muted">{t(lesson.published ? "Опубликован" : "Черновик")} · {lesson.quiz.length} {t("Вопросы для самопроверки")}</p><button className="mt-3 min-h-11 rounded-md border border-ink/20 px-3 text-sm" onClick={() => setEditing(lesson)}>{t("Редактировать")}</button></article>)}</div>
+        <div className="grid gap-3 md:grid-cols-2">{lessons.map(lesson => <article key={lesson.id} className="rounded-md border border-ink/15 p-4"><h3 className="font-semibold">{pick(lesson.content, language).title}</h3><p className="mt-1 text-sm text-muted">{t(lesson.published ? "Опубликован" : "Черновик")} · {lesson.quiz.length} {t("Вопросы для самопроверки")}</p><button className="mt-3 min-h-11 rounded-md border border-ink/20 px-3 text-sm" onClick={() => setEditing(lesson)}>{t("Редактировать")}</button></article>)}</div>
       </section>)}
   </main>;
 }

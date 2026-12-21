@@ -1,5 +1,6 @@
 "use client";
 
+import { localeOf } from "@/lib/translations";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { initialLanguage, translate, type Language } from "@/lib/translations";
 import { formatMoney, formatPercent, formatSignedMoney } from "@/lib/format";
@@ -31,9 +32,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const value = useMemo(() => ({
     language, setLanguage, t: (text: string) => translate(text, language),
-    formatMoney: (value: number) => rate !== null && preferences.currency !== "USD" ? `${value < 0 ? "−" : ""}${preferences.currency === "EUR" ? "€" : "CN¥"}${(Math.abs(value) * rate).toLocaleString(language === "en" ? "en-US" : "ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : formatMoney(value, language),
+    formatMoney: (value: number) => rate !== null && preferences.currency !== "USD" ? `${value < 0 ? "−" : ""}${preferences.currency === "EUR" ? "€" : "CN¥"}${(Math.abs(value) * rate).toLocaleString(localeOf(language), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : formatMoney(value, language),
     formatPercent: (value: number, digits = 2) => formatPercent(value, digits, language),
-    formatSignedMoney: (value: number) => rate !== null && preferences.currency !== "USD" ? `${value < 0 ? "−" : "+"}${preferences.currency === "EUR" ? "€" : "CN¥"}${(Math.abs(value) * rate).toLocaleString(language === "en" ? "en-US" : "ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : formatSignedMoney(value, language)
+    formatSignedMoney: (value: number) => rate !== null && preferences.currency !== "USD" ? `${value < 0 ? "−" : "+"}${preferences.currency === "EUR" ? "€" : "CN¥"}${(Math.abs(value) * rate).toLocaleString(localeOf(language), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : formatSignedMoney(value, language)
   }), [language, setLanguage, preferences.currency, rate]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

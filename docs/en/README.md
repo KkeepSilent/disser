@@ -50,6 +50,7 @@ TradeMind Education is an educational simulator for practising trading decisions
 | [Simulator](simulator.md) / [Access](auth.md) | Trades, mentor, sessions, admin |
 | [Deployment](deployment.md) | Vercel, variables, limitations |
 | [Diagnostics](troubleshooting.md) | Errors and fixes |
+| [Kazakh language](kazakh-language.md) | What is translated, what is not, Kazakh lesson versions |
 | [Roadmap](roadmap.md) | Stages until May 2027 |
 | [Glossary](glossary.md) | Terms |
 

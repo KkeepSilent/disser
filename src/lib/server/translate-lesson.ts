@@ -1,5 +1,5 @@
 import "server-only";
-import { splitTranslationText, type LessonLanguage } from "@/lib/lesson-translation";
+import { splitTranslationText, type LessonLanguage, type TranslationTarget } from "@/lib/lesson-translation";
 import { HttpError } from "@/lib/server/staff-auth";
 
 function decodeEntities(text: string) {
@@ -11,7 +11,7 @@ function decodeEntities(text: string) {
   });
 }
 
-export async function translateTexts(texts: string[], source: LessonLanguage, target: LessonLanguage): Promise<string[]> {
+export async function translateTexts(texts: string[], source: LessonLanguage, target: TranslationTarget): Promise<string[]> {
   const controller = new AbortController();
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]);
   try {

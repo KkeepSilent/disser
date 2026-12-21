@@ -1,4 +1,5 @@
-export type LocalizedText = { ru: string; en: string };
+// kk (казахский) необязателен: без перевода показывается русский текст.
+export type LocalizedText = { ru: string; en: string; kk?: string };
 export type LessonMaterial = {
   title: string;
   description: string;
@@ -21,7 +22,7 @@ export type CourseLesson = {
   duration_minutes: number;
   published: boolean;
   version: number;
-  content: { ru: LessonMaterial; en: LessonMaterial };
+  content: { ru: LessonMaterial; en: LessonMaterial; kk?: LessonMaterial };
   quiz: QuizQuestion[];
   locked?: boolean;
   question_count?: number;
@@ -46,14 +47,16 @@ export function validateLesson(value: unknown): Omit<EditableLesson, "id" | "ver
   if (JSON.stringify(value)?.length > 750000) throw new Error("Урок слишком большой.");
   const data = value as Omit<EditableLesson, "id" | "version">;
   const text = (v: unknown, max = 12000) => typeof v === "string" && v.trim().length > 0 && v.length <= max;
-  const localized = (v: LocalizedText) => v && text(v.ru) && text(v.en);
   if (!data || !/^[a-z0-9-]{2,64}$/.test(data.slug) || !Number.isInteger(data.position) || data.position < 0 || data.position > 10000
     || !Number.isInteger(data.duration_minutes) || data.duration_minutes < 1 || data.duration_minutes > 240 || typeof data.published !== "boolean") throw new Error("Проверьте код, порядок и длительность урока.");
-  for (const language of ["ru", "en"] as const) {
+  // Казахская версия необязательна, но если она есть, то должна быть полной: и материал, и весь тест.
+  const hasKazakh = data.content?.kk !== undefined && data.content?.kk !== null;
+  const localized = (v: LocalizedText) => v && text(v.ru) && text(v.en) && (!hasKazakh || text(v.kk));
+  for (const language of hasKazakh ? ["ru", "en", "kk"] as const : ["ru", "en"] as const) {
     const material = data.content?.[language];
     if (!material || !text(material.title, 160) || !text(material.description, 1000) || !text(material.goal) || !text(material.example)
       || !Array.isArray(material.sections) || !material.sections.length || material.sections.length > 20
-      || !Array.isArray(material.exercise) || !material.exercise.length || !material.exercise.every(v => text(v))) throw new Error("Заполните материал урока на русском и английском.");
+      || !Array.isArray(material.exercise) || !material.exercise.length || !material.exercise.every(v => text(v))) throw new Error(language === "kk" ? "Заполните казахскую версию урока полностью или удалите её." : "Заполните материал урока на русском и английском.");
     for (const section of material.sections) {
       if (!text(section.title, 160) || !Array.isArray(section.paragraphs) || !section.paragraphs.length || !section.paragraphs.every(v => text(v))
         || (section.points !== undefined && (!Array.isArray(section.points) || !section.points.every(v => text(v))))) throw new Error("Проверьте разделы лекции.");
@@ -64,7 +67,7 @@ export function validateLesson(value: unknown): Omit<EditableLesson, "id" | "ver
   for (const q of data.quiz) {
     if (!text(q.id, 64) || !localized(q.prompt) || !localized(q.explanation) || !Array.isArray(q.options) || q.options.length !== 4
       || new Set(q.options.map(o => o.id)).size !== 4 || !q.options.every(o => text(o.id, 64) && localized(o.text))
-      || !q.options.some(o => o.id === q.correct_option_id)) throw new Error("В каждом вопросе нужны четыре разных варианта и один правильный ответ на двух языках.");
+      || !q.options.some(o => o.id === q.correct_option_id)) throw new Error(hasKazakh ? "В каждом вопросе нужны четыре разных варианта и один правильный ответ; при казахской версии — тексты на трёх языках." : "В каждом вопросе нужны четыре разных варианта и один правильный ответ на двух языках.");
   }
   return { slug: data.slug, position: data.position, duration_minutes: data.duration_minutes, published: data.published, content: data.content, quiz: data.quiz };
 }

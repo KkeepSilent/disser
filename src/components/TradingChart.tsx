@@ -1,5 +1,6 @@
 "use client";
 
+import { localeOf } from "@/lib/translations";
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CandlestickChart, ChevronLeft, ChevronRight, Minus, Plus, RotateCcw } from "lucide-react";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -61,9 +62,9 @@ export function TradingChart({ candles, asset, price, openTrades, rewardFrame = 
   const volumeCeiling = Math.ceil(maxVolume * 1.1 / volumeUnit) * volumeUnit;
   const timeSlots = rows.slice(start, end).map(row => row.slot);
   const timeTicks = timeSlots.filter((_, index) => index % Math.max(1, Math.ceil(timeSlots.length / Math.max(2, Math.floor(width / 130)))) === 0);
-  const number = (value: number, digits = 2) => value.toLocaleString(language === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: digits });
-  const quote = (value: number) => value.toLocaleString(language === "en" ? "en-US" : "ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const compact = (value: number) => new Intl.NumberFormat(language === "en" ? "en-US" : "ru-RU", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+  const number = (value: number, digits = 2) => value.toLocaleString(localeOf(language), { maximumFractionDigits: digits });
+  const quote = (value: number) => value.toLocaleString(localeOf(language), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const compact = (value: number) => new Intl.NumberFormat(localeOf(language), { notation: "compact", maximumFractionDigits: 1 }).format(value);
   const hover = (state: { chartX?: number } | null) => {
     if (drag.current) return;
     const x = state?.chartX;

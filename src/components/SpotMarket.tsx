@@ -1,4 +1,5 @@
 "use client";
+import { localeOf } from "@/lib/translations";
 import { useEffect, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AssetCard } from "./StoragePage";
@@ -33,7 +34,7 @@ export function SpotMarket({ onBalanceChange }: { onBalanceChange: (balance: num
     }).catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
   }, [symbol, page, wallet.state, retry]);
-  const usd = (n: number) => n.toLocaleString(language === "ru" ? "ru-RU" : "en-US", { style: "currency", currency: "USD", maximumFractionDigits: n < 1 ? 6 : 2 });
+  const usd = (n: number) => n.toLocaleString(localeOf(language), { style: "currency", currency: "USD", maximumFractionDigits: n < 1 ? 6 : 2 });
   const time = (stamp: string) => new Date(stamp).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   function changePage(next: number) { setMarket(null); setPage(next); }
   return <section className="panel space-y-4 rounded-lg p-5">

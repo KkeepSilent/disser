@@ -1,4 +1,5 @@
 "use client";
+import { localeOf } from "@/lib/translations";
 import { ContentPreview } from "@/components/ContentPreview";
 
 import { useLanguage } from "@/components/LanguageProvider";
@@ -400,11 +401,11 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
 }
 
 function formatQuote(value: number, language: Language = "ru") {
-  return value.toLocaleString(language === "en" ? "en-US" : "ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return value.toLocaleString(localeOf(language), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function formatEdgeStop(direction: "↓" | "↑", price: number, currentPrice: number, label: string, language: Language) {
-  const distance = ((price - currentPrice) / currentPrice * 100).toLocaleString(language === "en" ? "en-US" : "ru-RU", {
+  const distance = ((price - currentPrice) / currentPrice * 100).toLocaleString(localeOf(language), {
     signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 1
   }).replace("-", "−");
   return `${direction} ${label} ${formatQuote(price, language)} (${distance} %)`;
