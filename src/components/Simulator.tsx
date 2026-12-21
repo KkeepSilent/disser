@@ -306,7 +306,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
         <div className="rounded-lg bg-paper/70 p-4">
           <div className="mb-4 grid grid-cols-2 gap-3">
             <Metric label={t("Баланс")} value={formatMoney(balance)} />
-            <Metric label={t("Цена")} value={hasSnapshot ? formatMoney(currentPrice) : "—"} />
+            <Metric label={`${t("Цена")} · USD`} value={hasSnapshot ? formatQuote(currentPrice, language) : "—"} />
           </div>
           <div className="mb-4 rounded-md bg-paper px-3 py-2 text-sm">
             <div className="flex items-center justify-between gap-2"><span className="text-muted">{t("Рыночное время")} (UTC)</span><span className="font-semibold">{hasSnapshot ? `${currentCandle.time} · ${candleIndex + 1}/${live.total_candles}` : "—"}</span></div>
