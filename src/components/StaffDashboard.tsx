@@ -13,6 +13,7 @@ import { LearnerManagement } from "@/components/LearnerManagement";
 import { staffRequest } from "@/lib/staff-request";
 import { staffRoleLabels } from "@/lib/staff-roles";
 import { ContactInbox } from "@/components/ContactInbox";
+import { OrganizationSeats } from "./OrganizationSeats";
 import type { StaffUser } from "@/lib/server/staff-auth";
 import type { EditableLesson } from "@/lib/learning";
 
@@ -37,6 +38,7 @@ export function StaffDashboard({ staff }: { staff: StaffUser }) {
       { id: "lessons", label: "Уроки и тесты", roles: ["admin", "moderator"] },
       { id: "staff", label: "Создание пользователей", roles: ["admin"] },
       { id: "learners", label: "Учебные аккаунты", roles: ["admin", "moderator"] },
+      { id: "organizations", label: "Организации", roles: ["admin"] },
       { id: "messages", label: "Сообщения посетителей", roles: ["admin", "support"] },
       { id: "tournaments", label: "Турниры", roles: ["admin", "organizer"] },
       { id: "settings", label: "Мой пароль", roles: ["admin", "moderator", "organizer", "support"] }
@@ -44,6 +46,7 @@ export function StaffDashboard({ staff }: { staff: StaffUser }) {
     {tab === "settings" && <StaffPasswordForm username={staff.username} />}
     {["admin", "organizer"].includes(staff.role) && tab === "tournaments" && <TournamentManagement />}
     {staff.role === "admin" && tab === "staff" && <ModeratorManagement currentId={staff.id} />}
+    {staff.role === "admin" && tab === "organizations" && <OrganizationSeats />}
     {["admin", "moderator"].includes(staff.role) && tab === "learners" && <LearnerManagement readonly={staff.role === "moderator"} />}
     {["admin", "support"].includes(staff.role) && tab === "messages" && <ContactInbox />}
     {staff.role === "admin" && <a className="mb-5 inline-flex min-h-11 items-center rounded-md border border-ink/20 px-4 text-sm" href="/api/staff/learning-results">{t("Экспортировать результаты обучения CSV")}</a>}

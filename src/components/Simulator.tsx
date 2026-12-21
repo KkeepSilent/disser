@@ -42,6 +42,7 @@ type StoredTrade = {
 };
 
 type SimulatorProps = {
+  notes?: import("@/lib/classes").TradeNote[];
   feedback: MentorFeedback[];
   userId: string;
   balance: number;
@@ -72,7 +73,7 @@ type LiveState = {
   execution_terms?: { fee_rate: number; spread_bps: number; max_slippage_bps: number; liquidity_quantity: number; max_notional: number };
 };
 
-export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedback, practiceLessonId, initialRewards }: SimulatorProps) {
+export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedback, practiceLessonId, initialRewards, notes = [] }: SimulatorProps) {
   const { t, language, formatMoney, formatPercent, formatSignedMoney } = useLanguage();
   const { preferences } = usePreferences();
   const pollMilliseconds = refreshMilliseconds(preferences.refresh_interval);
@@ -379,6 +380,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
                 <div className="min-w-0"><dt className="text-muted">{t("Стоп")}</dt><dd className="break-words font-medium tabular-nums">{trade.stop_loss === null ? t("нет") : formatMoney(Number(trade.stop_loss))}</dd></div>
                 <div className="min-w-0"><dt className="text-muted">{t("Риск")}</dt><dd className="font-medium tabular-nums">{formatPercent(Number(trade.risk_percent))}</dd></div>
               </dl>
+              {notes.filter(n => n.trade_id === trade.id).map((n,i) => <p key={i} className="rounded bg-paper p-2 text-sm"><strong>{t("Заметка преподавателя")}</strong> · {n.note}</p>)}
               {(Number(trade.fee_entry ?? 0) + Number(trade.fee_exit ?? 0)) > 0 && <p className="text-xs text-muted">{t("Комиссия")}: {formatMoney(Number(trade.fee_entry ?? 0) + Number(trade.fee_exit ?? 0))}{trade.gross_pnl != null && <> · {t("До издержек")}: {formatSignedMoney(Number(trade.gross_pnl))}</>}</p>}
               {trade.status === "open" && <div className="flex justify-end"><button className="min-h-11 rounded-md border border-ink/15 bg-paper px-3 text-xs font-semibold disabled:opacity-60" disabled={pending || closingTradeIds.includes(trade.id)} onClick={() => void closeTrade(trade)} type="button">{closingTradeIds.includes(trade.id) ? t("Обработка…") : t("Закрыть")}</button></div>}
             </li>)}

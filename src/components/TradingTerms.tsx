@@ -10,12 +10,12 @@ export function TradingTerms() {
     ["Стоп-лосс", "Уровень защитного выхода: ниже входа для Buy, выше для Sell. Исполнение может отличаться от уровня стопа из-за движения цены и издержек."],
     ["Лонг", "Позиция Buy: рост цены приносит прибыль до издержек, падение — убыток. Чтобы выйти, закройте позицию в журнале."],
     ["Шорт", "Позиция Sell: падение цены приносит прибыль до издержек, рост — убыток. Sell открывает отдельный шорт, а не закрывает Buy."],
-    ["Маржа", "На бирже это обеспечение заёмной позиции. Здесь плеча и ликвидации нет: сервер ограничивает номинал сделки доступным капиталом. Денежный баланс и стоимость всех позиций — разные величины."]
+    ["Маржа", "При открытии учебного шорта резервируются выручка от продажи и такая же сумма собственных USD. Резерв освобождается при закрытии позиции после расчёта по цене выхода."]
   ] : [
     ["Stop-loss", "A protective exit level: below entry for Buy, above entry for Sell. Execution may differ from the stop level due to price changes and costs."],
     ["Long", "A Buy position: a rising price creates a profit before costs; a falling price creates a loss. Exit by closing the position in the journal."],
     ["Short", "A Sell position: a falling price creates a profit before costs; a rising price creates a loss. Sell opens a separate short rather than closing a Buy."],
-    ["Margin", "On an exchange, collateral for a leveraged position. This simulator has no leverage or liquidation: the server limits trade notional to available capital. Cash balance and the value of all positions are different measures."]
+    ["Margin", "Opening a practice short reserves the sale proceeds and an equal amount of your own USD. Closing the position settles the purchase at the exit price and releases the reserve."]
   ];
   useEffect(() => {
     const outside = (event: MouseEvent) => { if (!root.current?.contains(event.target as Node)) setActive(null); };

@@ -12,7 +12,11 @@ export const storageAssets = [
 ] as const;
 export type StorageSymbol = typeof storageAssets[number]["symbol"];
 export type StorageAsset = { symbol: StorageSymbol; price_usd: number | null; quoted_at: string | null; apr: number; available: number; staked: number };
-export type StorageState = { balance: number; assets: StorageAsset[]; quotes_available: boolean };
+export type StorageState = { balance: number; short_reserve: number; assets: StorageAsset[]; quotes_available: boolean };
+export function freshQuote(asset: StorageAsset, now = Date.now()) {
+  const age = asset.quoted_at ? now - Date.parse(asset.quoted_at) : Infinity;
+  return Number(asset.price_usd) > 0 && age >= -30000 && age < 360000;
+}
 export function storageOrder(input: unknown) {
   const body = input as Record<string, unknown> | null;
   const symbol = body?.symbol, action = body?.action, quantity = body?.quantity, key = body?.request_id;

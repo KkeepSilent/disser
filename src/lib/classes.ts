@@ -1,0 +1,8 @@
+export type ClassQuestion = { prompt: string; options: string[] };
+export type TeacherQuestion = ClassQuestion & { correct: number };
+export type PrivateLesson = { id: string; title: string; material: string; questions: TeacherQuestion[]; published: boolean; version: number };
+export type Assignment = Omit<PrivateLesson, "questions" | "published"> & { questions: ClassQuestion[]; class_name: string; score: number | null; total: number | null };
+export type StudentResult = { title: string; read: boolean; score: number | null; total: number | null };
+export type ClassReport = { id: string; name: string; invite_code: string; students: { id: string; username: string; results: StudentResult[] }[]; lessons: PrivateLesson[] };
+export type ClassTrade = { id: string; asset_symbol: string; side: string; entry_price: number; exit_price: number | null; quantity: number; created_at: string; note: string | null };
+export type TradeNote = { trade_id: string; note: string; trades: { asset_symbol: string; side: string; created_at: string } };
