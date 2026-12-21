@@ -1,4 +1,5 @@
 "use client";
+import { localeOf } from "@/lib/translations";
 import { useRef, useState } from "react";
 import { useStorageWallet } from "./useStorageWallet";
 import { AppHeader } from "@/components/AppHeader";
@@ -28,7 +29,7 @@ export function AssetCard({ asset, name, disabled, quotesAvailable, onOrder, spo
   // Keep the same id on an uncertain network retry. A changed order gets a fresh id.
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const qty = Number(quantity), valid = /^\d{1,12}(\.\d{1,12})?$/.test(quantity) && qty > 0;
-  const amount = (v: number) => Number(v).toLocaleString(language === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 12 });
+  const amount = (v: number) => Number(v).toLocaleString(localeOf(language), { maximumFractionDigits: 12 });
   async function submit(e: React.FormEvent) {
     e.preventDefault(); if (!valid || disabled) return; setError(""); setNotice("");
     const payload = JSON.stringify([asset.symbol, action, quantity]);
@@ -42,6 +43,6 @@ export function AssetCard({ asset, name, disabled, quotesAvailable, onOrder, spo
       <label className="block text-sm">{t("Количество")} · {asset.symbol}<input inputMode="decimal" required value={quantity} maxLength={25} disabled={disabled} onChange={e => { setQuantity(e.target.value.replace(",", ".")); setError(""); setNotice(""); }} className="mt-1 min-h-11 w-full rounded border border-ink/20 px-3" /></label>
       <div className="min-h-5 text-xs text-muted">{action === "stake" || action === "unstake" ? `${t("Начисление")} 00:00 UTC` : valid && asset.price_usd ? `≈ ${formatMoney(qty * Number(asset.price_usd))}` : ""}</div>
       <button disabled={disabled || !valid || (["buy", "sell"].includes(action) && !quotesAvailable)} className="min-h-11 w-full rounded bg-accent px-4 font-semibold text-white disabled:opacity-40">{t(disabled ? "Обработка…" : action === "buy" ? "Купить" : action === "sell" ? "Продать" : action === "stake" ? "Earn" : "Забрать")}</button>
-    </form>{asset.quoted_at && <time className="mt-2 block text-xs text-muted" dateTime={asset.quoted_at}>{new Date(asset.quoted_at).toLocaleTimeString(language === "en" ? "en-US" : "ru-RU", { timeZone: "UTC" })} UTC · CoinGecko</time>}{error && <p role="alert" className="mt-3 text-sm text-coral-deep">{t(error)}</p>}{notice && <p role="status" className="mt-3 text-sm">{t(notice)}</p>}
+    </form>{asset.quoted_at && <time className="mt-2 block text-xs text-muted" dateTime={asset.quoted_at}>{new Date(asset.quoted_at).toLocaleTimeString(localeOf(language), { timeZone: "UTC" })} UTC · CoinGecko</time>}{error && <p role="alert" className="mt-3 text-sm text-coral-deep">{t(error)}</p>}{notice && <p role="status" className="mt-3 text-sm">{t(notice)}</p>}
   </article>;
 }

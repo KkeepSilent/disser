@@ -33,6 +33,7 @@ TradeMind Education — учебный симулятор с виртуальн�
 | [troubleshooting](troubleshooting.md) | Диагностика сбоев |
 | [glossary](glossary.md) | Термины |
 | [Управление обучением](learning-management.md) | Роли, кабинет, редактор, тесты и прогресс |
+| [Казахский язык](kazakh-language.md) | Что переведено, что нет, казахская версия уроков |
 | [roadmap](roadmap.md) | План до мая 2027 |
 
 ### Language / Язык

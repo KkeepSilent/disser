@@ -1,9 +1,31 @@
-export type Language = "ru" | "en";
-export function initialLanguage(system: string, saved?: string | null): Language {
-  return saved === "ru" || saved === "en" ? saved : system.toLowerCase().startsWith("en") ? "en" : "ru";
+import { kazakh } from "./translations-kk";
+
+export type Language = "ru" | "kk" | "en";
+export const languages: readonly Language[] = ["ru", "kk", "en"];
+export const languageNames: Record<Language, string> = { ru: "Русский", kk: "Қазақша", en: "English" };
+
+export function isLanguage(value: unknown): value is Language {
+  return value === "ru" || value === "kk" || value === "en";
 }
 
-const english: Record<string, string> = {
+export function initialLanguage(system: string, saved?: string | null): Language {
+  if (isLanguage(saved)) return saved;
+  const lang = system.toLowerCase();
+  return lang.startsWith("kk") ? "kk" : lang.startsWith("en") ? "en" : "ru";
+}
+
+/** Locale for numbers and dates. */
+export function localeOf(language: Language): string {
+  return language === "en" ? "en-US" : language === "kk" ? "kk-KZ" : "ru-RU";
+}
+
+/** Text in the chosen language; content without a Kazakh (or English) version falls back to Russian. */
+export function pick<T>(value: Partial<Record<Language, T>> & { ru: T }, language: Language): T {
+  const text = value[language];
+  return text === undefined || text === null || (typeof text === "string" && !text.trim()) ? value.ru : text;
+}
+
+export const english: Record<string, string> = {
   "Преподаватель": "Teacher",
   "Преподаватель создан": "Teacher created",
   "Выберите организацию": "Select an organization",
@@ -513,12 +535,14 @@ const english: Record<string, string> = {
 
 export function translate(text: string, language: Language): string {
   if (language === "ru") return text;
-  if (english[text]) return english[text];
-  const key = Object.keys(english).find((item) => item.toLowerCase() === text.toLowerCase());
-  if (key) return english[key];
+  const dictionary = language === "kk" ? kazakh : english;
+  if (dictionary[text]) return dictionary[text];
+  const key = Object.keys(dictionary).find((item) => item.toLowerCase() === text.toLowerCase());
+  if (key) return dictionary[key];
   const funds = text.match(/^Недостаточно средств: нужно (.+), доступно (.+)\.$/);
-  if (funds) return `Insufficient funds: required ${funds[1]}, available ${funds[2]}.`;
+  if (funds) return language === "kk" ? `Қаражат жеткіліксіз: қажет ${funds[1]}, қолжетімді ${funds[2]}.` : `Insufficient funds: required ${funds[1]}, available ${funds[2]}.`;
   const deleted = text.match(/^Пользователь (.+) удалён\.$/);
-  if (deleted) return `User ${deleted[1]} deleted.`;
+  if (deleted) return language === "kk" ? `${deleted[1]} пайдаланушысы жойылды.` : `User ${deleted[1]} deleted.`;
+  // Unknown strings stay in Russian, the source language of the interface.
   return text;
 }

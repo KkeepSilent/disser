@@ -46,3 +46,15 @@ test("staff credentials reject weak passwords and verify salted scrypt hashes", 
   assert.equal(await verifyStaffPassword("incorrect", first), false);
   assert.equal(await verifyStaffPassword(password), false);
 });
+
+{
+  const { validateLesson: validate } = loadTs("src/lib/learning.ts");
+  const m = lang => ({ title: `T ${lang}`, description: "D", goal: "G", sections: [{ title: "S", paragraphs: ["P"] }], example: "E", exercise: ["X"] });
+  const q = kk => ({ id: "q", prompt: { ru: "В", en: "Q", ...kk }, explanation: { ru: "О", en: "E", ...kk }, correct_option_id: "a", options: ["a", "b", "c", "d"].map(id => ({ id, text: { ru: id + "р", en: id + "e", ...(kk ? { kk: id + "k" } : {}) } })) });
+  const base = { slug: "kk-test", position: 1, duration_minutes: 5, published: false, version: 1 };
+  validate({ ...base, content: { ru: m("ru"), en: m("en") }, quiz: [q()] });
+  validate({ ...base, content: { ru: m("ru"), en: m("en"), kk: m("kk") }, quiz: [q({ kk: "қ" })] });
+  let failed = false; try { validate({ ...base, content: { ru: m("ru"), en: m("en"), kk: m("kk") }, quiz: [q()] }); } catch { failed = true; }
+  if (!failed) throw new Error("Kazakh lesson without Kazakh quiz must be rejected");
+  console.log("PASS: optional but complete Kazakh lesson version.");
+}

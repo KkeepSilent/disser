@@ -10,8 +10,9 @@ export async function POST(request: Request) {
     await requireStaffRoles(["admin", "moderator"]);
     const body = await request.json();
     if (body?.source !== "ru" && body?.source !== "en") throw new HttpError(400, "Выберите язык оригинала.");
+    if (body?.target !== undefined && body.target !== "kk") throw new HttpError(400, "Некорректный язык перевода.");
     try {
-      const lesson = await translateLesson(body.lesson, body.source as LessonLanguage, translateTexts);
+      const lesson = await translateLesson(body.lesson, body.source as LessonLanguage, translateTexts, body.target);
       return json({ lesson });
     } catch (error) {
       if (error instanceof HttpError) throw error;

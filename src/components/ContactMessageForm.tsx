@@ -1,4 +1,5 @@
 "use client";
+import { pick } from "@/lib/translations";
 import { useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 
@@ -19,7 +20,7 @@ export function ContactMessageForm() {
   }
   return <section className="mt-6 border-t border-ink/15 pt-5" aria-label={t("Написать обращение")}>
     <h2 className="text-xl">{t("Написать обращение")}</h2>
-    <p className="my-3 text-sm leading-6 text-muted">{language === "ru" ? "Обращение сохранится в кабинете администратора. Укажите email для ответа. Для прямого письма используйте адрес выше." : "Your enquiry will be saved in the administrator's dashboard. Include an email address for a reply. Use the address above to send an email directly."}</p>
+    <p className="my-3 text-sm leading-6 text-muted">{pick({ ru: "Обращение сохранится в кабинете администратора. Укажите email для ответа. Для прямого письма используйте адрес выше.", kk: "Өтініш әкімші кабинетінде сақталады. Жауап алу үшін email көрсетіңіз. Тікелей хат жіберу үшін жоғарыдағы мекенжайды пайдаланыңыз.", en: "Your enquiry will be saved in the administrator's dashboard. Include an email address for a reply. Use the address above to send an email directly." }, language)}</p>
     {sent ? <div role="status" className="rounded-md bg-mint/20 p-4"><p>{t("Сообщение сохранено и доступно автору проекта.")}</p><button type="button" className="mt-2 min-h-11 text-accent underline" onClick={() => setSent(false)}>{t("Написать ещё")}</button></div> : <form onSubmit={submit}><fieldset disabled={pending} className="space-y-4">
       <label className="block text-sm font-medium">{t("Имя")}<input name="name" autoComplete="name" required minLength={2} maxLength={80} className="mt-1 min-h-11 w-full rounded-md border border-ink/20 bg-white px-3" /></label>
       <label className="block text-sm font-medium">Email<input name="email" autoComplete="email" type="email" required maxLength={254} className="mt-1 min-h-11 w-full rounded-md border border-ink/20 bg-white px-3" /></label>

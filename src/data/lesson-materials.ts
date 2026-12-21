@@ -10,7 +10,8 @@ type Material = {
   sources?: { title: string; href: string }[];
 };
 
-export const lessonMaterials: Record<string, Record<Language, Material>> = {
+// Казахская версия необязательна (kk); без неё используется русский текст.
+export const lessonMaterials: Record<string, Record<Exclude<Language, "kk">, Material> & { kk?: Material }> = {
   "risk-basics": {
     ru: {
       goal: "Научиться оценивать возможный убыток до входа и отличать размер позиции от риска.",

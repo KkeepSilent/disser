@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       const visible = publicLesson(lesson);
       if (locked) {
         visible.quiz = [];
-        for (const language of ["ru", "en"] as const) visible.content = { ...visible.content, [language]: { title: lesson.content[language].title, description: lesson.content[language].description, goal: "", sections: [], example: "", exercise: [] } };
+        for (const language of lesson.content.kk ? ["ru", "en", "kk"] as const : ["ru", "en"] as const) { const material = lesson.content[language]!; visible.content = { ...visible.content, [language]: { title: material.title, description: material.description, goal: "", sections: [], example: "", exercise: [] } }; }
       }
       return { ...visible, locked, question_count: lesson.quiz.length };
     });

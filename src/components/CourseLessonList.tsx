@@ -1,4 +1,5 @@
 "use client";
+import { pick } from "@/lib/translations";
 import { ContentPreview } from "@/components/ContentPreview";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -22,7 +23,7 @@ export function CourseLessonList() {
   const [retry, setRetry] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedLesson = lessons.find(lesson => lesson.id === selectedId);
-  const selectedMaterial = selectedLesson?.content[language];
+  const selectedMaterial = (selectedLesson ? pick(selectedLesson.content, language) : undefined);
   const completed = lessons.filter(lesson => progress.some(item => item.lesson_id === lesson.id && item.passed && item.practice_completed_at)).length;
   useEffect(() => {
     const controller = new AbortController();
@@ -56,7 +57,7 @@ export function CourseLessonList() {
     {!loading && !error && !lessons.length && <p>{t("Уроки скоро появятся.")}</p>}
     <div className="grid items-start gap-3 md:grid-cols-2">
       {lessons.map((lesson, index) => {
-        const material = lesson.content[language];
+        const material = pick(lesson.content, language);
         const saved = progress.find(p => p.lesson_id === lesson.id);
         return <button type="button" disabled={lesson.locked} key={`${lesson.id}:${lesson.version}`} aria-haspopup="dialog" aria-label={`${t(lesson.locked ? "Заблокирован" : "Открыть урок")}: ${material.title}`} onClick={() => { setSelectedId(lesson.id); void markRead(lesson); }} className="notebook-sheet notebook-card min-w-0 rounded-md text-left transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed">
             <span className="flex items-start justify-between gap-3"><span><span className="block text-xs font-semibold uppercase tracking-wide text-olive">{t("Модуль")} {index + 1} · {lesson.duration_minutes} {t("мин")}</span><span className="mt-1 block font-display text-lg font-semibold">{material.title}</span></span><ArrowUpRight size={18} aria-hidden="true" className="shrink-0 text-accent" /></span>
@@ -104,11 +105,11 @@ function LessonQuiz({ lesson, saved, onResult }: { lesson: CourseLesson; saved?:
     {saved && !result && saved.score !== null && <p className="text-muted">{t("Сохранённый результат")}: {saved.score}/{saved.total}</p>}
     {questions.map((q, index) => {
       const feedback = result?.feedback.find(f => f.question_id === q.id);
-      return <fieldset key={q.id} disabled={pending || Boolean(result)} className="min-w-0"><legend className="mb-2 font-semibold">{index + 1}. {q.prompt[language]}</legend><div className="grid gap-2 sm:grid-cols-2">
+      return <fieldset key={q.id} disabled={pending || Boolean(result)} className="min-w-0"><legend className="mb-2 font-semibold">{index + 1}. {pick(q.prompt, language)}</legend><div className="grid gap-2 sm:grid-cols-2">
         {q.options.map(option => <label key={option.id} className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-md border p-3 leading-5 ${answers[q.id] === option.id ? "border-steel bg-steel/10" : "border-ink/15"}`}>
-          <input type="radio" name={`${lesson.id}-${q.id}`} value={option.id} checked={answers[q.id] === option.id} onChange={() => setAnswers(a => ({ ...a, [q.id]: option.id }))} required className="mt-1 shrink-0 accent-steel" /><span>{option.text[language]}</span>
+          <input type="radio" name={`${lesson.id}-${q.id}`} value={option.id} checked={answers[q.id] === option.id} onChange={() => setAnswers(a => ({ ...a, [q.id]: option.id }))} required className="mt-1 shrink-0 accent-steel" /><span>{pick(option.text, language)}</span>
         </label>)}
-      </div>{feedback && <p className={`mt-2 rounded-md p-2 ${feedback.correct ? "bg-mint/20 text-ink" : "bg-coral/10 text-coral-deep"}`}>{t(feedback.correct ? "Верно." : "Неверно.")} {feedback.explanation[language]}</p>}</fieldset>;
+      </div>{feedback && <p className={`mt-2 rounded-md p-2 ${feedback.correct ? "bg-mint/20 text-ink" : "bg-coral/10 text-coral-deep"}`}>{t(feedback.correct ? "Верно." : "Неверно.")} {pick(feedback.explanation, language)}</p>}</fieldset>;
     })}
     {error && <p role="alert" className="text-coral-deep">{t(error)}</p>}
     {result ? <div role="status"><p className="font-semibold">{t("Результат теста")}: {result.score}/{result.total}. {t(result.passed ? "Тест пройден." : "Повторите материал и попробуйте ещё раз.")}</p><button type="button" className="mt-2 min-h-11 rounded-md border border-ink/20 px-4" onClick={() => { setResult(null); setAnswers({}); setQuestions(shuffle(lesson.quiz).map(q => ({ ...q, options: shuffle(q.options) }))); }}>{t("Пройти ещё раз")}</button></div>

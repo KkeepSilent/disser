@@ -1,6 +1,7 @@
 import { validateLesson, type EditableLesson, type LessonMaterial } from "./learning";
 
 export type LessonLanguage = "ru" | "en";
+export type TranslationTarget = LessonLanguage | "kk";
 
 function mapMaterial(material: LessonMaterial, map: (text: string) => string): LessonMaterial {
   return {
@@ -31,9 +32,15 @@ export function prepareLessonTranslation(value: unknown, source: LessonLanguage)
   return { ...draft, ...validateLesson(draft) };
 }
 
-export async function translateLesson(value: unknown, source: LessonLanguage, translate: (texts: string[], source: LessonLanguage, target: LessonLanguage) => Promise<string[]>): Promise<EditableLesson> {
-  const draft = prepareLessonTranslation(value, source);
-  const target = source === "ru" ? "en" : "ru";
+/**
+ * Перевод урока. Без target: вторая версия ru↔en строится из оригинала (существующая казахская сохраняется).
+ * target "kk": русская и английская версии должны быть уже готовы, казахская создаётся из выбранного оригинала.
+ */
+export async function translateLesson(value: unknown, source: LessonLanguage, translate: (texts: string[], source: LessonLanguage, target: TranslationTarget) => Promise<string[]>, requested?: TranslationTarget): Promise<EditableLesson> {
+  const target: TranslationTarget = requested === "kk" ? "kk" : source === "ru" ? "en" : "ru";
+  const original = value as Partial<EditableLesson> | null;
+  const draft = target === "kk" ? prepareKazakhTranslation(value) : prepareLessonTranslation(value, source);
+  if (target !== "kk" && original?.content?.kk) keepKazakh(draft, original as EditableLesson);
   const unique = new Set<string>();
   const collect = (text: string) => { unique.add(text); return text; };
   mapMaterial(draft.content[source], collect);
@@ -56,6 +63,25 @@ export async function translateLesson(value: unknown, source: LessonLanguage, tr
   }));
   validateLesson(draft);
   return draft;
+}
+
+// Существующую казахскую версию не трогаем при пересборке ru/en.
+function keepKazakh(draft: EditableLesson, original: EditableLesson) {
+  draft.content = { ...draft.content, kk: original.content.kk };
+  draft.quiz = draft.quiz.map(question => {
+    const before = original.quiz.find(item => item.id === question.id);
+    const option = (id: string) => before?.options.find(item => item.id === id)?.text.kk;
+    return { ...question, prompt: { ...question.prompt, kk: before?.prompt.kk }, explanation: { ...question.explanation, kk: before?.explanation.kk }, options: question.options.map(item => ({ ...item, text: { ...item.text, kk: option(item.id) } })) };
+  });
+}
+
+// Для казахского перевода русская и английская версии должны быть заполнены и проверены.
+function prepareKazakhTranslation(value: unknown): EditableLesson {
+  if (!value || typeof value !== "object" || JSON.stringify(value).length > 750000) throw new Error("Некорректный урок.");
+  const draft = structuredClone(value) as EditableLesson;
+  if (draft.content) delete draft.content.kk;
+  if (Array.isArray(draft.quiz)) draft.quiz.forEach(question => { delete question?.prompt?.kk; delete question?.explanation?.kk; question?.options?.forEach(option => { delete option?.text?.kk; }); });
+  return { ...draft, ...validateLesson(draft) };
 }
 
 // MyMemory accepts at most 500 UTF-8 bytes per segment, including Cyrillic.

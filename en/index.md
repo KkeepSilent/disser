@@ -9,6 +9,9 @@ permalink: /en/
 
 # TradeMind Education
 
+[Account, achievements, rewards and preferences](../docs/en/account.md) — S35–S39, 16 December 2026.
+[Staff roles, support and tournaments](../docs/en/staff-tournaments.md) — S40–S46.
+
 Educational trading simulator: random live market, Japanese candlesticks, virtual trades, Supabase and rule-based mentor.
 
 Next.js 15 · React 19 · TypeScript strict · Tailwind 3 · Recharts · Supabase
@@ -50,6 +53,7 @@ TradeMind Education is an educational simulator for practising trading decisions
 | [Simulator](../docs/en/simulator.md) / [Access](../docs/en/auth.md) | Trades, mentor, sessions, admin |
 | [Deployment](../docs/en/deployment.md) | Vercel, variables, limitations |
 | [Diagnostics](../docs/en/troubleshooting.md) | Errors and fixes |
+| [Kazakh language](../docs/en/kazakh-language.md) | What is translated, what is not, Kazakh lesson versions |
 | [Roadmap](../docs/en/roadmap.md) | Stages until May 2027 |
 | [Glossary](../docs/en/glossary.md) | Terms |
 
@@ -69,3 +73,20 @@ Code check: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm buil
 © 2026 [KkeepSilent](https://github.com/KkeepSilent). Code is open for review and non-commercial verification. Commercial use requires author's permission. Full terms: [LICENSE.md](../LICENSE.md).
 
 [Русский](../index.md) — switch to Russian
+
+
+## 14 December 2026 update
+
+Contents: [current behavior](#current-behavior), [remaining limits](#remaining-limits). The current detailed reference is [Russian documentation](../index.md).
+
+### Current behavior
+
+TradeMind focuses on risk management for virtual BTC, ETH and SOL positions, using synthetic server-generated prices rather than exchange data. The learning route is initial assessment → lesson → quiz → planned trade → next lesson → final assessment. All gates and grades are checked in Postgres. Progress belongs to the learner account; sharing edu also shares results. Lessons and quizzes remain bilingual in the same DB record; authoring supports automatic translation.
+
+New trades charge 0.1% per side, a 4 bps spread, 0–2 bps adverse slippage and a 250–500 ms artificial delay. Liquidity is capped at 10% of current tick volume and $50,000 notional. Legacy trades retain their previous terms. Cash is not equity; there is no leverage or liquidation.
+
+Public routes: /demo (one lesson, question and local trade), /privacy, /terms, /contact and /data-sources. Full course and trading require an httpOnly learner session; staff management uses a separate session. Guards, DB rate limits, validation, error boundaries, PWA installation/offline page and an optional dark theme are implemented.
+
+### Remaining limits
+
+S20 requires a server SENTRY_DSN and a fresh deployment; delivery has not been verified without a DSN. Monitoring uses a minimal Envelope transport, not the full SDK or source maps. CRON_SECRET protects the existing daily reset/contact cleanup. Production p95 ≤800 ms and Lighthouse 100 are not established. Stops run on requests, mentor feedback is not persisted, and pre/post results alone do not prove effectiveness. [Implementation report](../docs/ru/implementation-2026-12-14.md).

@@ -64,3 +64,22 @@ test("long Cyrillic and emoji segments respect the provider byte limit and prese
   const noSpaces = "📝".repeat(500);
   assert.equal(splitTranslationText(noSpaces).join(""), noSpaces);
 });
+
+test("Kazakh translation is built from the chosen original and keeps ru/en intact", async () => {
+  const ready = await translateLesson(lesson, "ru", async texts => texts.map(text => `EN ${text}`));
+  const withKazakh = await translateLesson(ready, "ru", async (texts, source, target) => {
+    assert.equal(source, "ru"); assert.equal(target, "kk");
+    return texts.map(text => `KK ${text}`);
+  }, "kk");
+  assert.equal(JSON.stringify(withKazakh.content.en), JSON.stringify(ready.content.en));
+  assert.equal(withKazakh.content.kk.title, "KK Риск");
+  assert.equal(withKazakh.quiz[0].options[1].text.kk, "KK Ответ b");
+  const rebuilt = await translateLesson(withKazakh, "ru", async texts => texts.map(text => `EN2 ${text}`));
+  assert.equal(rebuilt.content.kk.title, "KK Риск");
+  assert.equal(rebuilt.quiz[0].prompt.kk, "KK Вопрос");
+  assert.equal(rebuilt.content.en.title, "EN2 Риск");
+});
+
+test("Kazakh translation requires ready Russian and English versions", async () => {
+  await assert.rejects(translateLesson(lesson, "ru", async texts => texts, "kk"));
+});
