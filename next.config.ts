@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  outputFileTracingIncludes: { "/api/telegram/webhook": ["./node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf"] },
   poweredByHeader: false,
   async headers() {
     return [{
