@@ -1,4 +1,5 @@
 "use client";
+import { formatSpotUsd } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { staffRequest } from "@/lib/staff-request";
 import type { ClassReport, ClassTrade, PrivateLesson, TeacherQuestion } from "@/lib/classes";
@@ -66,17 +67,20 @@ function Room({id}:{id:string}) {
 function StudentTrades({room,student}:{room:string;student:string}) {
   const { t,language } = useLanguage();
   const [page,setPage]=useState(1);
-  const [revision,refresh]=useState(0);
-  const {data,error}=useClassData<ClassTrade[]>(api+"?"+new URLSearchParams({room,student,page:String(page)}),revision);
+  const [savedId,setSavedId]=useState("");
+  const {data,error}=useClassData<ClassTrade[]>(api+"?"+new URLSearchParams({room,student,page:String(page)}),0);
   const [failure,setFailure]=useState("");
   const [busy,setBusy]=useState(false);
   return <div className="mt-3 space-y-3">{(error||failure) && <p role="alert">{t(error||failure)}</p>}{data?.map(trade=>
     <form key={trade.id} className="rounded-md bg-white p-3" onSubmit={async e=>{
-      e.preventDefault();const note=new FormData(e.currentTarget).get("note");setBusy(true);setFailure("");
-      try{await staffRequest(api,"POST",{action:"note",room,trade:trade.id,note});refresh(i=>i+1);}catch(e){setFailure((e as Error).message);}finally{setBusy(false);}
-    }}><p>{new Date(trade.created_at).toLocaleString(language)} · {trade.side.toUpperCase()} {trade.quantity} {trade.asset_symbol} · ${trade.entry_price} → {trade.exit_price ?? "—"}</p>
-      <label>{t("Заметка преподавателя")}<textarea className="class-input" name="note" maxLength={1000} required defaultValue={trade.note ?? ""}/></label>
-      <button className="underline" disabled={busy}>{t("Сохранить")}</button></form>)}
+      e.preventDefault();const note=new FormData(e.currentTarget).get("note");setBusy(true);setFailure("");setSavedId("");
+      try{await staffRequest(api,"POST",{action:"note",room,trade:trade.id,note});setSavedId(trade.id);}catch(e){setFailure((e as Error).message);}finally{setBusy(false);}
+    }}><p>{new Date(trade.created_at).toLocaleString(language)} · {trade.side.toUpperCase()} {trade.quantity} {trade.asset_symbol} · {formatSpotUsd(Number(trade.entry_price),language)} → {trade.exit_price === null ? "—" : formatSpotUsd(Number(trade.exit_price),language)}</p>
+      <label>{t("Заметка преподавателя")}<textarea className="class-input" name="note" disabled={busy} onChange={()=>setSavedId("")} maxLength={1000} required defaultValue={trade.note ?? ""}/></label>
+      <button className="underline" disabled={busy}>{t("Сохранить")}</button>
+      {savedId===trade.id && <p role="status" className="mt-2 font-semibold text-accent">{t("Заметка сохранена.")}</p>}
+    </form>)}
+    {!data && !error && <p role="status">{t("Загрузка…")}</p>}
     {data?.length===0 && <p>{t("Сделок пока нет")}</p>}
     <div className="flex gap-4"><button disabled={page===1} onClick={()=>setPage(n=>n-1)}>{t("Назад")}</button>{page}<button disabled={data?.length!==10} onClick={()=>setPage(n=>n+1)}>{t("Далее")}</button></div>
   </div>;

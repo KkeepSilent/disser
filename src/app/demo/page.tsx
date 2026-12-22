@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
+import { withKazakhFallback } from "@/lib/course-kazakh";
 import { publicLesson, type EditableLesson } from "@/lib/learning";
 import { DemoExperience } from "@/components/DemoExperience";
 import { pageMetadata } from "@/lib/site";
@@ -10,5 +11,5 @@ export default async function Demo() {
   if (!data) return <main className="p-8">Демонстрационный урок скоро появится.</main>;
   const lesson = publicLesson(data as EditableLesson);
   lesson.quiz = lesson.quiz.slice(0, 1);
-  return <DemoExperience lesson={lesson} answerId={data.quiz[0].correct_option_id} />;
+  return <DemoExperience lesson={withKazakhFallback(lesson)} answerId={data.quiz[0].correct_option_id} />;
 }

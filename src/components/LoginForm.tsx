@@ -23,7 +23,7 @@ export function LoginForm({ initialError = "" }: { initialError?: string }) {
     } catch (error) { setError(error instanceof Error ? error.message : "Не удалось войти."); setPending(false); }
   }
   return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-8"><section className="panel rounded-lg p-6">
-    <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase text-steel">TradeMind Education</p><h1 className="mt-1 text-2xl font-semibold">{t("Вход в симулятор")}</h1></div><LanguageToggle /></div>
+    <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase text-steel">MarketLab</p><h1 className="mt-1 text-2xl font-semibold">{t("Вход в симулятор")}</h1></div><LanguageToggle /></div>
 
     <GoogleLoginButton disabled={pending} />
     <div className="my-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-ink/10" />{t("или")}<span className="h-px flex-1 bg-ink/10" /></div>

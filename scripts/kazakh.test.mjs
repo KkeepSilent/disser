@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadTs } from "./learning-tools.mjs";
@@ -52,4 +53,47 @@ test("all legal texts have a Kazakh version", () => {
   assert.ok(texts.length > 50);
   const missing = texts.filter(text => !text.kk && /[а-яё]{3}/i.test(text.ru)).map(text => text.ru);
   assert.deepEqual(missing, []);
+});
+
+test("Kazakh fallback translates public lesson previews without unlocking content or overriding edits", () => {
+  const { withKazakhFallback } = loadTs("src/lib/course-kazakh.ts");
+  const ru = { title: "Риск до доходности", description: "Новый текст", goal: "", sections: [], example: "", exercise: [] };
+  const locked = { content: { ru }, quiz: [], locked: true };
+  const result = withKazakhFallback(locked);
+  assert.equal(result.content.kk.title, kazakh[ru.title]);
+  assert.equal(result.content.kk.description, ru.description);
+  assert.equal(result.content.kk.sections.length, 0);
+  assert.equal(result.quiz.length, 0);
+  const edited = { ...locked, content: { ru, kk: { ...ru, title: "Автор" } } };
+  assert.equal(withKazakhFallback(edited).content.kk.title, "Автор");
+  const prompt = { ru: "Buy: вход $200, стоп $190, количество 3. Каков планируемый убыток?" };
+  const demo = withKazakhFallback({ content: { ru }, quiz: [{ prompt, options: [] }] });
+  assert.match(demo.quiz[0].prompt.kk, /Жоспарланған шығын/);
+});
+
+test("all built-in materials, questions and returned explanations have Kazakh text", () => {
+  const { withKazakhFallback, localizeCourseText } = loadTs("src/lib/course-kazakh.ts");
+  const { publicLesson } = loadTs("src/lib/learning.ts");
+  const rows = readFileSync("supabase/seed-learning.sql", "utf8").trim().split(/\r?\n/);
+  const check = (ru, kk) => {
+    if (typeof ru === "string" && /[а-яё]/i.test(ru)) {
+      assert.ok(kk && kk !== ru, ru);
+    } else if (ru && typeof ru === "object") {
+      for (const key of Object.keys(ru)) check(ru[key], kk[key]);
+    }
+  };
+  for (const row of rows) {
+    const [material, questions] = row.slice(row.indexOf("{")).split("'::jsonb,'");
+    const content = JSON.parse(material);
+    const quiz = JSON.parse(questions.split("'::jsonb")[0]);
+    const lesson = withKazakhFallback(publicLesson({ content, quiz }));
+    check(content.ru, lesson.content.kk);
+    for (const question of lesson.quiz) {
+      check(question.prompt.ru, question.prompt.kk);
+      for (const option of question.options) check(option.text.ru, option.text.kk);
+      assert.ok(!("explanation" in question));
+      assert.ok(!("correct_option_id" in question));
+    }
+    for (const { explanation } of quiz) check(explanation.ru, localizeCourseText(explanation).kk);
+  }
 });

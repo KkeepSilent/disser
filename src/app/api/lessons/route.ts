@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 import { json, staffError } from "@/lib/server/staff-auth";
 import { learnerHash } from "@/lib/server/course";
+import { withKazakhFallback } from "@/lib/course-kazakh";
 import { publicLesson, type EditableLesson, type CourseProgress } from "@/lib/learning";
 import { requireUser, unauthorized } from "@/lib/server/auth";
 import { publicRemediation } from "@/lib/remediation";
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
         visible.quiz = [];
         for (const language of lesson.content.kk ? ["ru", "en", "kk"] as const : ["ru", "en"] as const) { const material = lesson.content[language]!; visible.content = { ...visible.content, [language]: { title: material.title, description: material.description, goal: "", sections: [], example: "", exercise: [] } }; }
       }
-      return { ...visible, locked, question_count: lesson.quiz.length };
+      return { ...withKazakhFallback(visible), locked, question_count: lesson.quiz.length };
     });
     const pending = await db.from("course_remediation").select("id,lesson_id,lesson_version,topic,mistake_round,review,tasks").eq("user_id", user.id).is("completed_at", null).order("created_at", { ascending: false }).limit(20);
     if (pending.error) throw pending.error;

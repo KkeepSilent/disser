@@ -23,7 +23,7 @@ function ContactText({ text }: { text: string }) {
 export function PublicInformation({ title, sections, introduction, showContents = false }: { title: Text; sections: InformationSection[]; introduction?: Text; showContents?: boolean }) {
   const { language, t } = useLanguage();
   return <main className="mx-auto min-h-screen max-w-4xl px-4 py-6 sm:px-6">
-    <header className="panel mb-6 flex items-center justify-between gap-4 rounded-lg p-5"><Link className="font-display text-xl font-semibold" href="/">TradeMind Education</Link><LanguageToggle /></header>
+    <header className="panel mb-6 flex items-center justify-between gap-4 rounded-lg p-5"><Link className="font-display text-xl font-semibold" href="/">MarketLab</Link><LanguageToggle /></header>
     <article className="panel min-w-0 space-y-6 rounded-lg p-5 sm:p-6">
       <div><h1 className="text-3xl">{pick(title, language)}</h1><p className="mt-3 text-sm text-steel"><time dateTime="2026-12-17">{pick({ ru: "Редакция от 17 декабря 2026 года", kk: "2026 жылғы 17 желтоқсандағы редакция", en: "Last updated: 17 December 2026" }, language)}</time> · KkeepSilent</p></div>
       {introduction && <p className="leading-7 text-muted"><ContactText text={pick(introduction, language)} /></p>}

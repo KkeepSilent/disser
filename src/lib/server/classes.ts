@@ -2,7 +2,12 @@ import "server-only";
 import { requireUser } from "./auth";
 import { HttpError } from "./staff-auth";
 import { getSupabaseAdmin } from "./supabase-admin";
-import type { TradeNote } from "@/lib/classes";
+import { tournamentRpc } from "./tournaments";
+import type { ClassSummary, TradeNote } from "@/lib/classes";
+
+export function classSummaries(student: string): Promise<ClassSummary[]> {
+  return tournamentRpc("class_progress_summary", { p_student: student });
+}
 
 export async function studentTradeNotes(id: string) {
   const { data,error } = await getSupabaseAdmin().from("class_trade_notes").select("trade_id,note,trades!inner(asset_symbol,side,created_at)")

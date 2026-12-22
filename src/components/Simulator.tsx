@@ -1,4 +1,6 @@
 "use client";
+import { executionCosts, type Execution } from "@/lib/execution-costs";
+import { formatMoney as formatUsd } from "@/lib/format";
 import { localeOf } from "@/lib/translations";
 import { ContentPreview } from "@/components/ContentPreview";
 
@@ -22,24 +24,19 @@ import { refreshMilliseconds } from "@/lib/preferences";
 
 const JOURNAL_PAGE_SIZE = 5;
 
-type StoredTrade = {
+type StoredTrade = Execution & {
   id: string;
   user_id: string;
   scenario_id: string;
   asset_symbol: string;
   side: TradeSide;
   entry_price: number | string;
-  quantity: number | string;
   stop_loss: number | string | null;
   risk_percent: number | string;
   status: "open" | "closed" | "cancelled";
   exit_price: number | string | null;
-  realized_pnl: number | string | null;
   created_at: string;
   closed_at: string | null;
-  fee_entry?: number | string;
-  fee_exit?: number | string;
-  gross_pnl?: number | string | null;
 };
 
 type SimulatorProps = {
@@ -332,7 +329,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
           {hasSnapshot && !quantityError && fundsError && <p id="quantity-error" className="-mt-2 mb-3 text-xs text-coral-deep">{t(fundsError)}</p>}
           <div className="mb-4">
             <label className="block text-sm font-medium">
-              Stop-loss
+              Stop-loss · USD
               <input className="mt-1 h-10 w-full rounded-md border border-ink/10 px-3 disabled:bg-paper" aria-invalid={Boolean(stopValueError)} aria-describedby={`stop-loss-examples${stopValueError ? " stop-value-error" : ""}`} disabled={loading || pending || marketFinished} onChange={(event) => setStopLoss(event.target.value)} placeholder={t("Уровень стоп-лосса")} type="number" value={stopLoss} />
             </label>
             <p id="stop-loss-examples" className="mt-1 text-xs leading-5 text-muted">{hasSnapshot ? stopExamples : ""}</p>
@@ -350,7 +347,9 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
             <TradeButton disabled={tradeDisabled || Boolean(sellStopError)} loading={pending} label="Sell" side="sell" onClick={() => void openTrade("sell")} />
           </div>
           {hasSnapshot && !quantityError && <p className="mt-3 text-xs leading-5 text-muted">{t("Комиссия входа")}: ≈ {formatMoney(estimatedFee)} · {t("Спред")}: 0,04%. {t("Проскальзывание")}: 0–0,02%. {t("Лимит количества")}: {live?.execution_terms?.liquidity_quantity.toFixed(4) ?? "—"} {scenario.asset}.</p>}
-          {hasSnapshot && (buyStopError || sellStopError) && !stopValueError && <div className="mt-2 space-y-1 text-xs text-coral-deep">{buyStopError && <p>Buy: {t(buyStopError)}</p>}{sellStopError && <p>Sell: {t(sellStopError)}</p>}</div>}
+          {hasSnapshot && !stopValueError && Boolean(buyStopError) !== Boolean(sellStopError) && (
+            <p className="mt-2 text-xs text-muted">{t(sellStopError ? "Этот стоп подходит для Buy." : "Этот стоп подходит для Sell.")}</p>
+          )}
           <p className="mt-2 text-xs leading-5 text-muted">{t("Случайный рынок · демонстрационные данные")}</p>
           {tradeReason && <p className="mt-1 text-xs text-muted">{t(tradeReason)}</p>}
           {(error || networkError) && <p aria-live="polite" className="mt-3 rounded-md bg-coral/10 px-3 py-2 text-sm text-coral-deep">{t(error || networkError)}</p>}
@@ -364,7 +363,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
       <section className="panel min-w-0 overflow-hidden rounded-lg" aria-label={t("Журнал сделок")}>
         <div className="flex items-center gap-2 border-b border-ink/10 px-4 py-3">
           <Activity className="text-steel" size={17} />
-          <h3 className="font-semibold">{t("Журнал сделок")} · {scenario.asset}</h3>
+          <h3 className="font-semibold">{t("Журнал сделок")} · {scenario.asset}/USD</h3>
         </div>
         {loading ? <ContentPreview count={2} /> : visibleTrades.length === 0 ? (
           <div className="flex items-center gap-2 px-4 py-5 text-sm text-muted"><PlayCircle size={18} />{t("Сделок в этом сценарии пока нет.")}</div>
@@ -375,14 +374,14 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
                 <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{trade.side.toUpperCase()} · {trade.asset_symbol}</span><span className="rounded bg-paper px-2 py-1 text-xs text-muted">{t(trade.status === "open" ? "Открыта" : trade.status === "closed" ? "Закрыта" : "Отменена")}</span></div>
                 <span className="font-semibold tabular-nums" aria-label={t("Результат")}>{trade.realized_pnl === null ? "—" : formatSignedMoney(Number(trade.realized_pnl))}</span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums"><span><span className="text-muted">{t("Вход")}: </span>{formatMoney(Number(trade.entry_price))}</span>{trade.exit_price !== null && <span><span className="text-muted">{t("Выход")}: </span>{formatMoney(Number(trade.exit_price))}</span>}</div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums"><span><span className="text-muted">{t("Вход")}: </span>{formatUsd(Number(trade.entry_price), language)}</span>{trade.exit_price !== null && <span><span className="text-muted">{t("Выход")}: </span>{formatUsd(Number(trade.exit_price), language)}</span>}</div>
               <dl className="grid grid-cols-3 gap-2 text-xs">
                 <div className="min-w-0"><dt className="text-muted">{t("Кол-во")}</dt><dd className="break-words font-medium tabular-nums">{Number(trade.quantity)}</dd></div>
-                <div className="min-w-0"><dt className="text-muted">{t("Стоп")}</dt><dd className="break-words font-medium tabular-nums">{trade.stop_loss === null ? t("нет") : formatMoney(Number(trade.stop_loss))}</dd></div>
+                <div className="min-w-0"><dt className="text-muted">{t("Стоп")}</dt><dd className="break-words font-medium tabular-nums">{trade.stop_loss === null ? t("нет") : formatUsd(Number(trade.stop_loss), language)}</dd></div>
                 <div className="min-w-0"><dt className="text-muted">{t("Риск")}</dt><dd className="font-medium tabular-nums">{formatPercent(Number(trade.risk_percent))}</dd></div>
               </dl>
               {notes.filter(n => n.trade_id === trade.id).map((n,i) => <p key={i} className="rounded bg-paper p-2 text-sm"><strong>{t("Заметка преподавателя")}</strong> · {n.note}</p>)}
-              {(Number(trade.fee_entry ?? 0) + Number(trade.fee_exit ?? 0)) > 0 && <p className="text-xs text-muted">{t("Комиссия")}: {formatMoney(Number(trade.fee_entry ?? 0) + Number(trade.fee_exit ?? 0))}{trade.gross_pnl != null && <> · {t("До издержек")}: {formatSignedMoney(Number(trade.gross_pnl))}</>}</p>}
+              <TradeCosts trade={trade} />
               {trade.status === "open" && <div className="flex justify-end"><button className="min-h-11 rounded-md border border-ink/15 bg-paper px-3 text-xs font-semibold disabled:opacity-60" disabled={pending || closingTradeIds.includes(trade.id)} onClick={() => void closeTrade(trade)} type="button">{closingTradeIds.includes(trade.id) ? t("Обработка…") : t("Закрыть")}</button></div>}
             </li>)}
           </ul>
@@ -398,6 +397,22 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
     </div>
     </div>
   );
+}
+
+function TradeCosts({ trade }: { trade: StoredTrade }) {
+  const { t, formatMoney, formatSignedMoney } = useLanguage();
+  const { rate } = usePreferences();
+  const { fees, gross, fills } = executionCosts(trade, rate ?? 1);
+  if (!fees && !fills?.spread && !fills?.slippage) return null;
+  return <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-muted">
+    {gross !== null && <span>{t("До издержек")}: {formatSignedMoney(gross)}</span>}
+    <span>{t("Комиссия")}: {formatMoney(fees)}</span>
+    {fills && <>
+      <span>{t("Спред")}: {formatMoney(fills.spread)}</span>
+      <span>{t("Проскальзывание")}: {formatMoney(fills.slippage)}</span>
+      {fills.adjustment !== 0 && <span>{t("Округление")}: {formatSignedMoney(fills.adjustment)}</span>}
+    </>}
+  </div>;
 }
 
 function formatQuote(value: number, language: Language = "ru") {

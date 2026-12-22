@@ -3,6 +3,8 @@ import { HttpError, json, sameOrigin, staffError } from "@/lib/server/staff-auth
 import { learnerHash, assertCourseAccess } from "@/lib/server/course";
 import { requireUser, unauthorized } from "@/lib/server/auth";
 import { createRemediation } from "@/lib/server/remediation";
+import { localizeCourseText } from "@/lib/course-kazakh";
+import type { LocalizedText } from "@/lib/learning";
 import { captureServerError } from "@/lib/sentry";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -19,6 +21,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const { data, error } = await getSupabaseAdmin().rpc("submit_course_quiz", { p_learner_hash: hash, p_lesson_id: id, p_version: body.version, p_answers: body.answers });
     if (error) throw new HttpError(["40001", "P0409"].includes(error.code) ? 409 : error.code === "P0002" ? 404 : 400, error.message);
     const remediation = await createRemediation(user.id, hash, id, body.version, data.feedback).catch(async error => { await captureServerError(error, "remediation"); return null; });
-    return json({ ...data, remediation });
+    const feedback = data.feedback.map((item: { explanation: LocalizedText }) => ({
+      ...item, explanation: localizeCourseText(item.explanation)
+    }));
+    return json({ ...data, feedback, remediation });
   } catch (error) { return staffError(error); }
 }

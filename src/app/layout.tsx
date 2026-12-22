@@ -14,13 +14,13 @@ const playfair = Playfair_Display({ subsets: ["latin", "cyrillic"], variable: "-
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   manifest: "/manifest.json",
-  appleWebApp: { capable: true, title: "TradeMind Education", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "MarketLab", statusBarStyle: "default" },
   icons: { apple: "/icons/icon-180.png" },
-  title: "TradeMind Education — тренажёр торговых решений",
+  title: "MarketLab — тренажёр торговых решений",
   description: "Учебный симулятор рынка с движением цены по свечам, виртуальным балансом и наставником по управлению риском.",
   robots: { index: false, follow: false },
   alternates: { canonical: "/" },
-  openGraph: { title: "TradeMind Education", description: "Учебный тренажёр торговых решений и управления риском.", images: ["/opengraph-image"], type: "website", url: "/" }
+  openGraph: { title: "MarketLab", description: "Учебный тренажёр торговых решений и управления риском.", images: ["/opengraph-image"], type: "website", url: "/" }
 };
 
 export default async function RootLayout({

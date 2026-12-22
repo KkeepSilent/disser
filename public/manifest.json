@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "TradeMind Education",
-  "short_name": "TradeMind",
+  "name": "MarketLab",
+  "short_name": "MarketLab",
   "description": "Учебный тренажёр торговых решений и управления риском",
   "start_url": "/",
   "scope": "/",

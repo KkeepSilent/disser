@@ -1,11 +1,11 @@
 "use client";
-import { localeOf } from "@/lib/translations";
+import { formatSpotUsd } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AssetCard } from "./StoragePage";
 import { useStorageWallet } from "./useStorageWallet";
 import { useLanguage } from "./LanguageProvider";
-import { freshQuote, storageAssets, type StorageSymbol } from "@/lib/storage";
+import { freshQuote, spendableBalance, storageAssets, type StorageSymbol } from "@/lib/storage";
 
 type Market = {
   quotes: { quoted_at: string; price_usd: number }[];
@@ -34,7 +34,7 @@ export function SpotMarket({ onBalanceChange }: { onBalanceChange: (balance: num
     }).catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
   }, [symbol, page, wallet.state, retry]);
-  const usd = (n: number) => n.toLocaleString(localeOf(language), { style: "currency", currency: "USD", maximumFractionDigits: n < 1 ? 6 : 2 });
+  const usd = (n: number) => formatSpotUsd(n, language);
   const time = (stamp: string) => new Date(stamp).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   function changePage(next: number) { setMarket(null); setPage(next); }
   return <section className="panel space-y-4 rounded-lg p-5">
@@ -49,17 +49,17 @@ export function SpotMarket({ onBalanceChange }: { onBalanceChange: (balance: num
         <div className="h-72" role="img" aria-label={`${symbol}/USD · ${asset?.price_usd ? usd(asset.price_usd) : "—"}`}>
           {market?.quotes.length ? <ResponsiveContainer width="100%" height="100%"><LineChart data={market.quotes}>
             <CartesianGrid stroke="var(--chart-grid)" /><XAxis dataKey="quoted_at" tickFormatter={time} minTickGap={45} />
-            <YAxis domain={["auto","auto"]} tickFormatter={usd} width={90} orientation="right" />
+            <YAxis domain={["auto","auto"]} tickFormatter={usd} tick={{ fontSize: 12 }} width={108} orientation="right" />
             <Tooltip formatter={v => usd(Number(v))} labelFormatter={v => new Date(v).toLocaleString(language, { timeZone: "UTC" }) + " UTC"} />
             <Line dataKey="price_usd" stroke="var(--chart-ma-fast)" dot={{ r: 2 }} isAnimationActive={false} />
           </LineChart></ResponsiveContainer> : <p>{t(market ? "Котировки недоступны" : "Загрузка…")}</p>}
         </div>
       </div>
-      {asset && <AssetCard key={symbol} spot asset={asset} name={storageAssets.find(a => a.symbol === symbol)!.name}
-        quotesAvailable={freshQuote(asset)} disabled={wallet.busy}
+      {asset && wallet.state && <AssetCard key={symbol} spot asset={asset} name={storageAssets.find(a => a.symbol === symbol)!.name}
+        cash={spendableBalance(wallet.state)} disabled={wallet.busy}
         onOrder={async (...args) => { await wallet.order(...args); setPage(1); }} />}
     </div>
-    {wallet.state && wallet.state.short_reserve>0 && <p>{t("Свободно для покупки")}: {usd(Math.max(0,wallet.state.balance-wallet.state.short_reserve))}</p>}
+    {wallet.state && wallet.state.short_reserve>0 && <p>{t("Свободно для покупки")}: {usd(spendableBalance(wallet.state))}</p>}
     {asset && !freshQuote(asset) && <p role="status">{t("Обновите цены перед сделкой.")}</p>}
     <h3 className="text-lg">{t("Журнал сделок")} · {symbol}</h3>
     {market && <><ul className="divide-y divide-ink/10">{market.trades.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">

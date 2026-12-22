@@ -1,59 +1,70 @@
 "use client";
 import { useEffect, useState } from "react";
-import { storageAssets } from "@/lib/storage";
+import { TelegramLogo } from "./TelegramLogo";
 import { useLanguage } from "./LanguageProvider";
 
-const defaults = { weekly: false, alerts: false, tournaments: false, tracked: [] as string[] };
 export function TelegramSettings() {
-  const { language } = useLanguage();
-  const en = language === "en";
+  const { t } = useLanguage();
+  const [canRetry, setCanRetry] = useState(false);
   const [linked, setLinked] = useState<boolean | null>(null);
-  const [preferences, setPreferences] = useState(defaults);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/account/telegram", { signal: controller.signal }).then(async response => {
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        setCanRetry(response.status >= 500 || response.status === 429);
+        setNotice(data.error || "Не удалось выполнить запрос. Повторите позже.");
+        return;
+      }
       setLinked(data.linked);
-      if (data.linked) setPreferences(data);
-    }).catch(error => { if (!controller.signal.aborted) setNotice(error.message); });
+    }).catch(() => {
+      if (controller.signal.aborted) return;
+      setCanRetry(true);
+      setNotice("Не удалось выполнить запрос. Повторите позже.");
+    });
     return () => controller.abort();
-  }, []);
-  async function submit(method: "POST" | "PATCH" | "DELETE") {
+  }, [attempt]);
+  async function submit(method: "POST" | "DELETE") {
     setBusy(true);
     setNotice("");
     try {
       const res = await fetch("/api/account/telegram", {
         method, headers: { "Content-Type": "application/json" },
-        body: method === "DELETE" ? undefined : JSON.stringify(method === "POST" ? { code: code.trim() } : preferences)
+        body: method === "DELETE" ? undefined : JSON.stringify({ code: code.trim() })
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) { setNotice(data.error || "Не удалось выполнить запрос. Повторите позже."); return; }
       setLinked(data.linked);
-      if (method !== "PATCH") { setPreferences(defaults); setCode(""); }
-      if (method === "PATCH") setNotice(en ? "Saved." : "Сохранено.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Telegram"); }
+      setCode("");
+    } catch { setNotice("Не удалось выполнить запрос. Повторите позже."); }
     finally { setBusy(false); }
   }
   const bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
-  return <section className="mt-6 space-y-3"><h3>Telegram</h3>
+  return <section id="telegram" className="mt-5 space-y-3 rounded-lg bg-paper p-4">
+    <h3 className="flex items-center gap-2 text-lg font-semibold">
+      <TelegramLogo size={28} />
+      {linked ? t("Telegram привязан") : "Telegram"}
+    </h3>
+    {linked === null && (notice
+      ? canRetry && <button type="button" className="text-accent underline" onClick={() => { setNotice(""); setAttempt(value => value + 1); }}>{t("Повторить проверку")}</button>
+      : <p role="status">{t("Проверяем привязку…")}</p>)}
     {linked === false && <form className="space-y-2" onSubmit={event => { event.preventDefault(); void submit("POST"); }}>
-      {bot && <a className="text-accent underline" href={`https://t.me/${bot}?start=link`}>{en ? "Open bot" : "Открыть бота"}</a>}
-      <label className="block">{en ? "Code from /link" : "Код из команды /link"}
-        <input className="ml-2 rounded border p-2" value={code} required maxLength={12} autoComplete="one-time-code" onChange={event => setCode(event.target.value)} />
-      </label><button disabled={busy}>{en ? "Link account" : "Привязать аккаунт"}</button></form>}
-    {linked && <fieldset disabled={busy} className="space-y-2">
-      {([["weekly", en ? "Weekly summary" : "Еженедельная сводка"], ["alerts", en ? "Price alerts" : "Изменения цен"], ["tournaments", en ? "Tournament announcements" : "Анонсы турниров"]] as const).map(([key,title]) =>
-        <label key={key} className="block"><input type="checkbox" checked={preferences[key]} onChange={e => setPreferences({ ...preferences, [key]: e.target.checked })} /> {title}</label>)}
-      <fieldset className="flex flex-wrap gap-3"><legend>{en ? "Watchlist" : "Отслеживаемые активы"}</legend>
-        {storageAssets.map(({symbol}) => <label key={symbol}><input type="checkbox" checked={preferences.tracked.includes(symbol)}
-          onChange={e => setPreferences({ ...preferences, tracked: e.target.checked ? [...preferences.tracked, symbol] : preferences.tracked.filter(s => s !== symbol) })}/> {symbol}</label>)}</fieldset>
-      <div className="flex gap-4"><button onClick={() => submit("PATCH")}>{en ? "Save" : "Сохранить"}</button>
-        <button onClick={() => submit("DELETE")}>{en ? "Unlink Telegram" : "Отвязать Telegram"}</button></div>
-    </fieldset>}
-    {notice && <p role="status">{notice}</p>}
+      <p className="text-sm">{t("Отправьте команду /link боту MarketLab в Telegram и введите полученный код.")}</p>
+      {bot && <a className="text-accent underline" href={`https://t.me/${bot}?start=link`}>{t("Открыть бота")}</a>}
+      <label className="block">{t("Код из команды /link")}
+        <input className="mt-1 block w-full rounded border p-2" value={code} required maxLength={12} autoComplete="one-time-code" disabled={busy} onChange={event => { setCode(event.target.value); setNotice(""); }} />
+      </label><button className="min-h-11 rounded-md bg-accent px-5 font-semibold text-white disabled:opacity-50" disabled={busy}>{t("Привязать аккаунт")}</button></form>}
+    {linked && (
+      <button type="button" disabled={busy} onClick={() => void submit("DELETE")}
+        className="min-h-11 rounded-md border border-coral-deep px-4 font-semibold text-coral-deep disabled:opacity-50">
+        {t("Отвязать Telegram")}
+      </button>
+    )}
+    {notice && <p role="status">{t(notice)}</p>}
   </section>;
 }

@@ -20,7 +20,7 @@ export function GoogleSignupForm({ email }: { email: string }) {
     } catch (error) { setError(error instanceof Error ? error.message : "Не удалось создать аккаунт."); setPending(false); }
   }
   return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-8"><section className="panel rounded-lg p-6 space-y-4">
-    <header className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase text-steel">TradeMind Education</p><h1 className="mt-1 text-2xl">{t("Завершить регистрацию")}</h1></div><LanguageToggle /></header>
+    <header className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase text-steel">MarketLab</p><h1 className="mt-1 text-2xl">{t("Завершить регистрацию")}</h1></div><LanguageToggle /></header>
     <p className="text-sm leading-6 text-muted">{t("Почта подтверждена через Google. Придумайте логин для своего учебного аккаунта.")}</p>
     <div className="rounded-md bg-paper px-3 py-2"><span className="text-xs text-muted">Email · {t("Подтверждён")}</span><p className="break-all font-medium">{email}</p></div>
     <p className="text-sm text-muted">{t("Стартовый виртуальный баланс")}: {formatMoney(25000)}.</p>

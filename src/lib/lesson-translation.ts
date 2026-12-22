@@ -3,7 +3,7 @@ import { validateLesson, type EditableLesson, type LessonMaterial } from "./lear
 export type LessonLanguage = "ru" | "en";
 export type TranslationTarget = LessonLanguage | "kk";
 
-function mapMaterial(material: LessonMaterial, map: (text: string) => string): LessonMaterial {
+export function mapMaterial(material: LessonMaterial, map: (text: string) => string): LessonMaterial {
   return {
     title: map(material.title), description: map(material.description), goal: map(material.goal),
     sections: material.sections.map(section => ({

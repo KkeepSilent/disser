@@ -27,7 +27,14 @@ Select an assigned student and review their class trades. Identify mistakes and 
 Open the class area in Education, access assigned lessons, practice on separate virtual funds, and read notes addressed to them. Never expose another student's data.
 
 ## Open decisions
-Class creation/invites, teacher assignment, starting class balance, reset rules, note editing/deletion/notification behavior, content review and billing details require confirmation or existing implementation evidence.
+Reset rules, note deletion and notifications, content review and billing details remain open.
+
+## Implemented classroom rules
+- Each membership starts with 25,000 virtual USD. Education and Account display class balances, trade counts, realized results and progress separately for each class. Graded quizzes count even when the score is zero.
+- Opening a long or short reserves the full trade value rounded up to cents. Closing releases the reserve plus realized P&L, with losses capped at the reserve. Class practice uses the shared price feed and charges no fees.
+- The class practice API derives the student from the session. Membership and ownership are checked in the database. Orders lock the class wallet and opening requests use an idempotency key.
+- Teachers can save and edit one note per classroom position. Existing feedback on personal trades remains in the recipient's archive. No personal trades are copied into classes.
+- Students can reopen lessons, with one graded attempt per published lesson version. A content revision allows a new attempt.
 
 ## Acceptance checks
 1. An authorized teacher can review an assigned student's class trade and add a note.
