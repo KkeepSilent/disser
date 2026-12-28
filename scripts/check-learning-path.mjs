@@ -15,7 +15,12 @@ export default async function check({ db, base, fetch }) {
   const userId = created.data.id;
   assert.equal((await call("/api/auth/login", { username, password })).status, 200);
   assert.equal((await call("/api/learning/assessment?kind=post")).status, 403);
-  const initial = (await call("/api/lessons")).data;
+  const response = await call("/api/lessons");
+  assert.equal(response.status, 200);
+  const initial = response.data;
+  for (const lesson of initial.lessons) {
+    for (const field of ["updated_by", "updated_at", "unused_video", "video"]) assert.ok(!(field in lesson));
+  }
   assert.equal(initial.lessons[0].locked, true);
   const baseline = await call("/api/learning/assessment?kind=pre");
   assert.equal(baseline.status, 200);

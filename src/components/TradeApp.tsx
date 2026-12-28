@@ -14,7 +14,7 @@ import type { StaffUser } from "@/lib/server/staff-auth";
 import type { MentorFeedback } from "@/lib/types";
 import type { TradeNote } from "@/lib/classes";
 
-export function TradeApp({ user, staff, practiceLessonId, notes }: { user: AppUser; staff: StaffUser | null; practiceLessonId?: string; notes?: TradeNote[] }) {
+export function TradeApp({ user, staff, practiceLessonId, notes }: { user: AppUser; staff: StaffUser | null; practiceLessonId?: string; notes?: Promise<TradeNote[]> }) {
   const [balance, setBalance] = useState(user.balance);
   const [spot, setSpot] = useState(false);
   const { t } = useLanguage();

@@ -1,3 +1,4 @@
+import { listCourseLessons } from "@/lib/server/course";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 import { HttpError, json, requireStaffRoles, sameOrigin, staffError } from "@/lib/server/staff-auth";
 import { validateLessonVideo } from "@/lib/server/lesson-video";
@@ -6,9 +7,7 @@ import { validateLesson } from "@/lib/learning";
 export async function GET() {
   try {
     await requireStaffRoles(["admin", "moderator"]);
-    const { data, error } = await getSupabaseAdmin().from("course_lessons").select("id,slug,position,duration_minutes,published,version,content,quiz,video").order("position").order("slug");
-    if (error) throw error;
-    return json({ lessons: data });
+    return json({ lessons: await listCourseLessons(false) });
   } catch (error) { return staffError(error); }
 }
 export async function POST(request: Request) {

@@ -105,7 +105,7 @@ async function runCase(db, file) {
   }
 }
 
-const httpCases = ["class-market", "learning-path", "learning-integration", "lesson-translation"];
+const httpCases = ["class-market", "learning-path", "learning-path-legacy", "learning-integration", "lesson-translation"];
 
 export async function run(upgrade, broad, { sql = true, http = false, single } = {}) {
   const label = (upgrade ? "upgrade" : "fresh") + (broad ? " / broad defaults" : " / standard defaults");
@@ -142,8 +142,10 @@ export async function run(upgrade, broad, { sql = true, http = false, single } =
       let completed = 0;
       for (const entry of selected) {
         try {
-          const check = single ?? (await import("./check-" + entry + ".mjs")).default;
-          await runHttpCase(db, check);
+          const legacyLessons = entry === "learning-path-legacy";
+          const file = legacyLessons ? "learning-path" : entry;
+          const check = single ?? (await import("./check-" + file + ".mjs")).default;
+          await runHttpCase(db, check, { legacyLessons });
           completed++;
         } catch (error) {
           process.exitCode = 1;

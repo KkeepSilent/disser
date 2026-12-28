@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/server/auth";
+import { pageBootstrap } from "@/lib/server/bootstrap";
 import { LoginForm } from "@/components/LoginForm";
 import { pageMetadata } from "@/lib/site";
 export const metadata = pageMetadata("/login", "Вход");
 
 export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ auth_error?: string }> }) {
-  if (await requireUser()) redirect("/");
+  if ((await pageBootstrap()).user) redirect("/");
   const { auth_error: reason } = await searchParams;
   const errors: Record<string, string> = {
     google_state: "Сессия входа через Google истекла. Нажмите кнопку ещё раз.",

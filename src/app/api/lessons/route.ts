@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 import { json, staffError } from "@/lib/server/staff-auth";
-import { learnerHash } from "@/lib/server/course";
+import { learnerHash, listCourseLessons } from "@/lib/server/course";
 import { withKazakhFallback } from "@/lib/course-kazakh";
 import { publicLesson, type EditableLesson, type CourseProgress } from "@/lib/learning";
 import { requireUser, unauthorized } from "@/lib/server/auth";
@@ -11,17 +11,18 @@ export async function GET(request: Request) {
     const user = await requireUser();
     if (!user) return unauthorized();
     const db = getSupabaseAdmin();
-    const { data, error } = await db.from("course_lessons").select("id,slug,position,duration_minutes,published,version,content,quiz,video").eq("published", true).order("position").order("slug");
-    if (error) throw error;
+    // Finish any legacy progress claim before reading this learner's state.
     const hash = await learnerHash(request, true, user.id);
-    let progress: CourseProgress[] = [];
-    if (hash) {
-      const result = await db.from("course_progress").select("lesson_id,read_at,score,total,passed,lesson_version,practice_completed_at").eq("learner_hash", hash);
-      if (result.error) throw result.error;
-      progress = result.data ?? [];
-    }
-    const assessments = await db.from("learning_assessments").select("kind,result,metrics,completed_at").eq("user_id", user.id);
+    const [data, savedProgress, assessments, pending] = await Promise.all([
+      listCourseLessons(true),
+      db.from("course_progress").select("lesson_id,read_at,score,total,passed,lesson_version,practice_completed_at").eq("learner_hash", hash),
+      db.from("learning_assessments").select("kind,result,metrics,completed_at").eq("user_id", user.id),
+      db.from("course_remediation").select("id,lesson_id,lesson_version,topic,mistake_round,review,tasks").eq("user_id", user.id).is("completed_at", null).order("created_at", { ascending: false }).limit(20)
+    ]);
+    if (savedProgress.error) throw savedProgress.error;
     if (assessments.error) throw assessments.error;
+    if (pending.error) throw pending.error;
+    const progress: CourseProgress[] = savedProgress.data;
     let available = assessments.data.some(item => item.kind === "pre" && item.completed_at);
     const lessons = (data as EditableLesson[]).map(lesson => {
       const saved = progress.find(item => item.lesson_id === lesson.id && item.lesson_version === lesson.version);
@@ -35,8 +36,6 @@ export async function GET(request: Request) {
       }
       return { ...withKazakhFallback(visible), locked, question_count: lesson.quiz.length };
     });
-    const pending = await db.from("course_remediation").select("id,lesson_id,lesson_version,topic,mistake_round,review,tasks").eq("user_id", user.id).is("completed_at", null).order("created_at", { ascending: false }).limit(20);
-    if (pending.error) throw pending.error;
     const seen = new Set<string>();
     const remediations = pending.data.filter(task => { if (seen.has(task.lesson_id) || !lessons.some(lesson => lesson.id === task.lesson_id && lesson.version === task.lesson_version && !lesson.locked) || progress.find(p => p.lesson_id === task.lesson_id && p.lesson_version === task.lesson_version)?.passed) return false; seen.add(task.lesson_id); return true; }).map(publicRemediation);
     return json({ lessons, progress, remediations, assessments: assessments.data.map(item => ({ kind: item.kind, score: item.result?.score ?? null, total: item.result?.total ?? null, metrics: item.metrics, completed_at: item.completed_at })) });

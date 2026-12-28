@@ -8,6 +8,7 @@ function identifier(value) {
 }
 
 function projection(table, fields) {
+  if (fields === "*" && table === "course_lessons") return "*";
   if (table === "staff_sessions" && fields === "staff_accounts!inner(id,username,role,disabled)") {
     return `(select to_jsonb(a) from (select id,username,role,disabled from public.staff_accounts
       where id=staff_sessions.staff_id) a) as staff_accounts`;

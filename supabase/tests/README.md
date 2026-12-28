@@ -58,7 +58,7 @@ Node. Each direct run uses a fresh database with broad defaults before migration
 | Script in `scripts/` | Coverage |
 | --- | --- |
 | `check-class-market.mjs` | Seats, teacher permissions, personal and class trades, notes, wallet and repeated orders |
-| `check-learning-path.mjs` | Login, assessments, lesson locks, remediation, four practice trades and final metrics |
+| `check-learning-path.mjs` | Login, assessments, lesson locks, remediation, four practice trades and final metrics with and without the video column |
 | `check-learning-integration.mjs` | Moderator session, read-only user list, denied administrative writes, lesson versions and revocation |
 | `check-lesson-translation.mjs` | Access checks, translated draft, stable answer IDs and saved content |
 

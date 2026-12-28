@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   outputFileTracingIncludes: { "/api/telegram/webhook": ["./node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf"] },
   poweredByHeader: false,
+  // Guests can skip rendering the protected trading page. The page still
+  // validates any supplied session against the database.
+  async redirects() {
+    return [{ source: "/", missing: [{ type: "cookie", key: "trademind_user" }], destination: "/login", permanent: false }];
+  },
   async headers() {
     return [{
       source: "/:path*",

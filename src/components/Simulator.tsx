@@ -11,7 +11,7 @@ import dynamic from "next/dynamic";
 const TradingChart = dynamic(() => import("@/components/TradingChart").then(module => module.TradingChart), { ssr: false, loading: () => <div className="min-h-[400px] animate-pulse rounded-lg bg-paper" /> });
 import Link from "next/link";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowDown, ArrowUp, LoaderCircle, PlayCircle } from "lucide-react";
 import { scenarios } from "@/data/scenarios";
 import { analyzeTrade } from "@/lib/mentor";
@@ -42,7 +42,7 @@ type StoredTrade = Execution & {
 };
 
 type SimulatorProps = {
-  notes?: import("@/lib/classes").TradeNote[];
+  notes?: Promise<import("@/lib/classes").TradeNote[]>;
   feedback: MentorFeedback[];
   userId: string;
   balance: number;
@@ -73,7 +73,7 @@ type LiveState = {
   execution_terms?: { fee_rate: number; spread_bps: number; max_slippage_bps: number; liquidity_quantity: number; max_notional: number };
 };
 
-export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedback, practiceLessonId, initialRewards, notes = [] }: SimulatorProps) {
+export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedback, practiceLessonId, initialRewards, notes }: SimulatorProps) {
   const { t, language, formatMoney, formatPercent, formatSignedMoney } = useLanguage();
   const { preferences } = usePreferences();
   const pollMilliseconds = refreshMilliseconds(preferences.refresh_interval);
@@ -447,7 +447,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
                 <div className="min-w-0"><dt className="text-muted">{t("Стоп")}</dt><dd className="break-words font-medium tabular-nums">{trade.stop_loss === null ? t("нет") : formatUsd(Number(trade.stop_loss), language)}</dd></div>
                 <div className="min-w-0"><dt className="text-muted">{t("Риск")}</dt><dd className="font-medium tabular-nums">{formatPercent(Number(trade.risk_percent))}</dd></div>
               </dl>
-              {notes.filter(n => n.trade_id === trade.id).map((n,i) => <p key={i} className="rounded bg-paper p-2 text-sm"><strong>{t("Заметка преподавателя")}</strong> · {n.note}</p>)}
+              {notes && <Suspense fallback={null}><PositionNotes notes={notes} tradeId={trade.id} /></Suspense>}
               {trade.status === "open" && trade.session_id === sessionId && connected && (() => {
                 const marked = markedPositionPnl(trade, currentPrice);
                 return marked === null ? null : <p className="text-xs text-muted">{t("Оценочный результат без расходов выхода")}: {formatSignedMoney(marked)}</p>;
@@ -529,4 +529,10 @@ function TradeButton({ disabled, loading, label, side, onClick }: { disabled: bo
 function Metric({ label, value }: { label: string; value: string }) {
   const { t } = useLanguage();
   return <div className="rounded-md bg-white px-3 py-2 shadow-sm"><p className="text-xs text-muted">{t(label)}</p><p className="font-bold">{value}</p></div>;
+}
+
+function PositionNotes({ notes, tradeId }: { notes: NonNullable<SimulatorProps["notes"]>; tradeId: string }) {
+  const { t } = useLanguage();
+  return use(notes).filter(n => n.trade_id === tradeId).map((n, i) =>
+    <p key={i} className="rounded bg-paper p-2 text-sm"><strong>{t("Заметка преподавателя")}</strong> · {n.note}</p>);
 }

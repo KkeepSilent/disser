@@ -111,11 +111,13 @@ async function serve(database, check) {
   }
 }
 
-export async function runHttpCase(template, check) {
+export async function runHttpCase(template, check, { legacyLessons = false } = {}) {
   // A long outer transaction would freeze now() across the entire course.
   // Discard the whole private database even when a check fails.
   const database = await template.clone();
   try {
+    // Exercise the pre-video schema only in this throwaway clone.
+    if (legacyLessons) await database.exec("alter table public.course_lessons rename column video to unused_video");
     await database.exec(readFileSync(new URL("../supabase/seed-learning.sql", import.meta.url), "utf8"));
     await database.exec(`
       insert into public.asset_quotes(symbol,price_usd,quoted_at,provider)
