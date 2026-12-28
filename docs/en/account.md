@@ -2,7 +2,7 @@
 
 S35–S39, 16 December 2026. `/account` and `/account/settings` require a learner session. The shared header links to the simulator, learning and account pages.
 
-Account statistics are recalculated from the user's saved trades and course results. Realised P&L includes closed trades and excludes rewards and open-position equity. A passed quiz requires all answers to be correct; repeated successful attempts count separately.
+Account statistics are recalculated from the user's saved trades and course results. Realised P&L includes closed trades and excludes rewards and open-position equity. A passed quiz requires all answers to be correct. The passed-quizzes counter counts each lesson once across its entire history, including different versions; individual attempts remain recorded separately. Lessons read are not completed practice stages. These personal counters exclude classrooms and do not change current-version lesson access. Previously unlocked achievements and cosmetic rewards are retained; new achievements use unique passed lesson quizzes.
 
 S45 adds seven cosmetic rewards for the other achievements, making ten rewards in total; no additional cash bonuses. Theme now comes only from the profile, not browser storage. See [S40–S46](staff-tournaments.md).
 

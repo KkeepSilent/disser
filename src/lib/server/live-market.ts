@@ -19,6 +19,7 @@ type LiveInput = {
   trade_id?: unknown;
   lesson_id?: unknown;
   entry_reason?: unknown;
+  request_id?: unknown;
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,6 +37,10 @@ export async function liveResponse(input: LiveInput, action = "get", request: Re
   const lessonId = typeof input.lesson_id === "string" && uuid.test(input.lesson_id) ? input.lesson_id : null;
   if (input.lesson_id && !lessonId) return NextResponse.json({ error: "Урок не найден." }, { status: 400 });
   if (action === "close" && !tradeId) return NextResponse.json({ error: "Сделка не найдена." }, { status: 400 });
+  const opening = action === "buy" || action === "sell";
+  const requestId = typeof input.request_id === "string" && uuid.test(input.request_id) ? input.request_id : null;
+  if (opening && !requestId) return NextResponse.json({ error: "Некорректный идентификатор запроса." }, { status: 400 });
+  if (opening && input.entry_reason !== undefined && input.entry_reason !== null && (typeof input.entry_reason !== "string" || input.entry_reason.length > 1000)) return NextResponse.json({ error: "Некорректный план сделки." }, { status: 400 });
   const quantity = typeof input.quantity === "number" ? input.quantity : NaN;
   const stop = input.stop_loss === null || input.stop_loss === undefined ? null : typeof input.stop_loss === "number" ? input.stop_loss : NaN;
   const expected = typeof input.expected_price === "number" ? input.expected_price : NaN;
@@ -47,7 +52,20 @@ export async function liveResponse(input: LiveInput, action = "get", request: Re
   if (action === "speed" && (typeof input.candle_ticks !== "number" || ![1, 3, 5, 15].includes(input.candle_ticks))) return NextResponse.json({ error: "Выберите длительность свечи: 1, 3, 5 или 15 секунд." }, { status: 400 });
   if (["buy", "sell", "close"].includes(action)) await new Promise(resolve => setTimeout(resolve, randomInt(250, 501)));
   const proposal = !sessionId || action === "restart" ? generateMarketPath(scenario) : null;
-  const { data, error } = await getSupabaseAdmin().rpc("get_learning_live_state", {
+  const { data, error } = opening ? await getSupabaseAdmin().rpc("open_learning_trade", {
+    p_token_hash: hashSessionToken(token),
+    p_scenario_id: scenario.id,
+    p_action: action,
+    p_session_id: sessionId,
+    p_asset: scenario.asset,
+    p_quantity: quantity,
+    p_stop: stop,
+    p_expected_price: expected,
+    p_rate_key: requestAddressHash(request),
+    p_lesson_id: lessonId,
+    p_entry_reason: typeof input.entry_reason === "string" ? input.entry_reason : null,
+    p_request_id: requestId
+  }) : await getSupabaseAdmin().rpc("get_learning_live_state", {
     p_token_hash: hashSessionToken(token),
     p_scenario_id: scenario.id,
     p_prices: proposal?.prices ?? null,
@@ -76,5 +94,5 @@ export async function liveResponse(input: LiveInput, action = "get", request: Re
   if (data.session_renewed) await setSessionCookie(token, request);
   const state = { ...data };
   delete state.session_renewed;
-  return NextResponse.json(state, { status: ["buy", "sell"].includes(action) ? 201 : 200, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(state, { status: opening && !data.replayed ? 201 : 200, headers: { "Cache-Control": "no-store" } });
 }

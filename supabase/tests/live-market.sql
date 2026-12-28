@@ -2,21 +2,27 @@ begin;
 do $$
 declare
   name text := 'test_' || substr(md5(random()::text),1,12);
-  state jsonb; before_state jsonb; sid uuid; uid uuid; prices jsonb; volumes jsonb; t uuid;
+  state jsonb; before_state jsonb; sid uuid; uid uuid; prices jsonb; volumes jsonb; t uuid; after_stop numeric;
 begin
   select jsonb_agg(case k when 1 then 105 when 2 then 90 when 3 then 110 else 100 end order by k),
     jsonb_agg(10 order by k) into prices,volumes from generate_series(0,1799) k;
   state := public.get_live_state(name,'uptrend-basics',prices,volumes);
   sid := (state->>'session_id')::uuid;
   select id into uid from public.app_users where username=name;
+  update public.simulation_sessions set path_paused_at=path_started_at where id=sid;
   if state ? 'price_path' or state ? 'seed' or jsonb_array_length(state->'candles')<>1 then raise exception 'future data leaked'; end if;
   if (state->>'total_candles')::integer<>120 then raise exception 'incorrect initial candle count'; end if;
-  state := public.get_live_state(name,'uptrend-basics',p_action=>'buy',p_session_id=>sid,p_asset=>'BTC',p_quantity=>0.01,p_stop=>95,p_expected_price=>100);
+  state := public.get_live_state(name,'uptrend-basics',p_action=>'buy',p_session_id=>sid,p_asset=>'BTC',p_quantity=>1,p_stop=>95,p_expected_price=>100);
   t := (state->'trade'->>'id')::uuid;
   update public.simulation_sessions set path_started_at=clock_timestamp()-interval '4 second',path_paused_at=clock_timestamp() where id=sid;
   state := public.get_live_state(name,'uptrend-basics');
-  if not exists(select 1 from public.trades where id=t and status='closed' and exit_price=95 and realized_pnl=-0.05) then raise exception 'missed stop not filled'; end if;
-  if (state->>'current_price')::numeric<>100 or (state->>'balance')::numeric<>24999.95 then raise exception 'incorrect stop price or balance'; end if;
+  -- The tick jumps from 105 to 90 across the stop at 95. Costs are applied to 90.
+  select 25000 + round(exit_price*quantity,2) - round(entry_price*quantity,2) - fee_entry - fee_exit
+    into strict after_stop from public.trades
+    where id=t and status='closed' and quoted_exit_price=90 and exit_price<90
+      and fee_entry>0 and fee_exit>0 and realized_pnl < -10;
+  assert (select realized_pnl=after_stop-25000 from public.trades where id=t);
+  assert (state->>'current_price')::numeric=100 and (state->>'balance')::numeric=after_stop;
   begin
     perform public.get_live_state(name,'uptrend-basics',p_action=>'buy',p_session_id=>sid,p_asset=>'BTC',p_quantity=>-5,p_expected_price=>100);
     raise exception 'negative quantity accepted';
@@ -30,10 +36,12 @@ begin
   end;
   state := public.get_live_state(name,'uptrend-basics',p_action=>'sell',p_session_id=>sid,p_asset=>'BTC',p_quantity=>0.01,p_expected_price=>100);
   t := (state->'trade'->>'id')::uuid;
-  if (state->>'balance')::numeric<>25000.95 then raise exception 'sell proceeds incorrect'; end if;
+  assert (state->>'balance')::numeric=after_stop+
+    (select round(entry_price*quantity,2)-fee_entry from public.trades where id=t), 'sell proceeds incorrect';
   state := public.get_live_state(name,'uptrend-basics',prices,volumes,p_action=>'restart',p_session_id=>sid);
   if (state->>'session_id')::uuid=sid or exists(select 1 from public.trades where id=t and status='open') then raise exception 'restart not atomic'; end if;
-  if (state->>'balance')::numeric<>24999.95 then raise exception 'restart balance incorrect'; end if;
+  assert (state->>'balance')::numeric=after_stop+
+    (select realized_pnl from public.trades where id=t and status='closed'), 'restart balance incorrect';
   sid := (state->>'session_id')::uuid;
   update public.simulation_sessions set path_started_at=clock_timestamp()-interval '34 seconds',path_paused_at=clock_timestamp() where id=sid;
   before_state := public.get_live_state(name,'uptrend-basics');

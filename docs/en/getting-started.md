@@ -3,7 +3,7 @@
 1. Install **Node 24** and **pnpm 12.18.0** (`corepack enable`).
 2. `corepack pnpm install --frozen-lockfile`
 3. Copy `.env.example` to `.env.local`, specify `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
-4. Apply schema: `supabase-schema.sql`, then missing migrations from `supabase/migrations/`.
+4. For a new empty database, run `node scripts/prepare-schema.mjs --output marketlab-install.sql` and execute the generated SQL once in Supabase SQL Editor. For an existing database, apply only confirmed missing migrations in order; never replay the bootstrap. See the [database guide](database.md).
 5. `corepack pnpm dev` → http://127.0.0.1:3000 → access: `edu` / `123`.
 
 [Русский](../ru/getting-started.md) — переключиться на русский
@@ -24,3 +24,7 @@ Public routes: /demo (one lesson, question and local trade), /privacy, /terms, /
 ### Remaining limits
 
 S20 requires a server SENTRY_DSN and a fresh deployment; delivery has not been verified without a DSN. Monitoring uses a minimal Envelope transport, not the full SDK or source maps. CRON_SECRET protects the existing daily reset/contact cleanup. Production p95 ≤800 ms and Lighthouse 100 are not established. Stops run on requests, mentor feedback is not persisted, and pre/post results alone do not prove effectiveness. [Implementation report](../ru/implementation-2026-12-14.md).
+
+### Slow local development
+
+Use `corepack pnpm dev:fast` to opt in to Turbopack with Next.js 15 on port 3000. Stop it and return to `corepack pnpm dev` if a compatibility issue appears. Compare initial route compilation and repeat requests separately; slow authenticated repeat requests may instead indicate Supabase/network latency. Inter and Playfair Display are bundled locally (Fontsource Variable 6.0.1, SIL OFL, notices in `public/fonts/licenses`), so font compilation no longer requires Google Fonts. Database-backed pages still require a configured test database. Stop dev before running `corepack pnpm build` and `corepack pnpm start` to compare production-mode performance.

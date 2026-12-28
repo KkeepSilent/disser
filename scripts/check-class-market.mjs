@@ -1,36 +1,31 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { database } from "./learning-tools.mjs";
+import { standalone } from "./http-harness.mjs";
 
-const db = database();
-const base = "http://127.0.0.1:3000";
-const run = randomBytes(5).toString("hex");
-const orgName = "QA-class-" + run;
-const accounts = [];
-let adminId;
-const hash = input => createHash("sha256").update(input).digest("hex");
-function ok(result) { if (result.error) throw result.error; return result.data; }
-async function call(actor, path, body, expected = 200) {
-  const res = await fetch(base + path, { method: body === undefined ? "GET" : "POST", redirect: "manual",
-    headers: { cookie: actor?.cookie ?? "", origin: base, "content-type": "application/json", "x-forwarded-for": "class-" + run },
-    body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(45000) });
-  const raw = await res.text();
-  assert.equal(res.status, expected, path + " " + raw.slice(0,200));
-  return raw ? JSON.parse(raw) : null;
-}
-async function user(index) {
-  const username = "qa_cls_" + run + index;
-  const id = ok(await db.rpc("create_app_user", { p_username:username, p_password:randomUUID(), p_balance:25000,p_role:"user" })).id;
-  accounts.push(id);
-  const token=randomBytes(32).toString("hex");
-  ok(await db.from("app_sessions").insert({user_id:id,token_hash:hash(token),expires_at:new Date(Date.now()+3600000).toISOString()}));
-  return { id, username, cookie:"trademind_user="+token };
-}
-const manage = "/api/classes/manage", assignments="/api/classes/assignments", adminPath="/api/staff/organizations";
-try {
+export default async function check({ db, base, fetch }) {
+  const run = randomBytes(5).toString("hex");
+  const orgName = "QA-class-" + run;
+  const hash = input => createHash("sha256").update(input).digest("hex");
+  function ok(result) { if (result.error) throw result.error; return result.data; }
+  async function call(actor, path, body, expected = 200) {
+    const res = await fetch(base + path, { method: body === undefined ? "GET" : "POST", redirect: "manual",
+      headers: { cookie: actor?.cookie ?? "", origin: base, "content-type": "application/json", "x-forwarded-for": "class-" + run },
+      body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(45000) });
+    const raw = await res.text();
+    assert.equal(res.status, expected, path + " " + raw.slice(0,200));
+    return raw ? JSON.parse(raw) : null;
+  }
+  async function user(index) {
+    const username = "qa_cls_" + run + index;
+    const id = ok(await db.rpc("create_app_user", { p_username:username, p_password:randomUUID(), p_balance:25000,p_role:"user" })).id;
+    const token=randomBytes(32).toString("hex");
+    ok(await db.from("app_sessions").insert({user_id:id,token_hash:hash(token),expires_at:new Date(Date.now()+3600000).toISOString()}));
+    return { id, username, cookie:"trademind_user="+token };
+  }
+  const manage = "/api/classes/manage", assignments="/api/classes/assignments", adminPath="/api/staff/organizations";
   const teacher=await user(0), otherTeacher=await user(1), alice=await user(2), bob=await user(3);
   const token=randomBytes(32).toString("hex");
-  adminId=ok(await db.from("staff_accounts").insert({username:"qa_cls_"+run,password_hash:"scrypt:"+randomBytes(16).toString("hex")+":"+randomBytes(64).toString("hex"),role:"admin"}).select("id").single()).id;
+  const adminId=ok(await db.from("staff_accounts").insert({username:"qa_cls_"+run,password_hash:"scrypt:"+randomBytes(16).toString("hex")+":"+randomBytes(64).toString("hex"),role:"admin"}).select("id").single()).id;
   ok(await db.from("staff_sessions").insert({staff_id:adminId,token_hash:hash(token),expires_at:new Date(Date.now()+3600000).toISOString()}));
   const admin={cookie:"trademind_staff="+token};
   await call(null,manage,undefined,401);
@@ -63,7 +58,15 @@ try {
   assert.equal((await report()).students[0].results[0].score,1);
   await call(teacher,manage,{...lesson,id:item.id,version:1,published:false});
   assert.deepEqual(await call(member,assignments),[]);
-  const trade=ok(await db.from("trades").insert({user_id:member.id,asset_symbol:"BTC",side:"buy",entry_price:100,quantity:1,status:"closed",exit_price:110}).select("id").single());
+  // A real personal trade must remain invisible in the teacher's class report.
+  const scenario_id = "uptrend-basics";
+  const { session_id } = await call(member, "/api/market/live?scenario_id=" + scenario_id);
+  const personal = { scenario_id, session_id };
+  const paused = await call(member, "/api/market/live", { ...personal, action: "pause" });
+  const { trade } = await call(member, "/api/trades", { ...personal, side: "buy", quantity: 0.01,
+    expected_price: paused.current_price, request_id: randomUUID() }, 201);
+  const settled = await call(member, "/api/trades/" + trade.id + "/close", personal);
+  assert.equal(settled.trade.status, "closed");
   const review=()=>call(teacher,manage+"?room="+room+"&student="+member.id);
   assert.deepEqual(await review(),[]);
   await call(teacher,manage,{action:"note",room,trade:trade.id,note:"Personal"},403);
@@ -102,10 +105,7 @@ try {
   const asset=wallet.assets.find(a=>a.symbol==="LTC");
   const journal=await call(member,market);
   assert.equal(journal.count,0);
-  if (!asset.quoted_at || Date.now()-Date.parse(asset.quoted_at)>360000) {
-    await call(member,storage,{symbol:"LTC",action:"buy",quantity:"0.1",request_id:randomUUID()},409);
-    throw new Error("Live LTC quote unavailable; stale order correctly blocked.");
-  }
+  assert.ok(asset.quoted_at && Date.now()-Date.parse(asset.quoted_at)<360000);
   const order=(action,quantity,key=randomUUID(),status=200)=>call(member,storage,{symbol:"LTC",action,quantity,request_id:key},status);
   const key=randomUUID();
   await Promise.all([order("buy","1",key),order("buy","1",key)]);
@@ -119,9 +119,6 @@ try {
   assert.equal(after.available,0);assert.equal(after.staked,0.5);
   assert.equal((await call(member,market)).count,2);assert.equal((await call(outsider,market)).count,0);
   console.log("PASS shared wallet, spot journal, idempotent buy, concurrent sales, Earn lock and persisted balances");
-} finally {
-  ok(await db.from("teaching_organizations").delete().eq("name",orgName));
-  for(const id of accounts) ok(await db.from("app_users").delete().eq("id",id));
-  if(adminId) ok(await db.from("staff_accounts").delete().eq("id",adminId));
-  ok(await db.from("request_rate_limits").delete().in("key_hash",["class-join","class-practice","storage-order"].map(k=>k+":"+hash("class-"+run))));
 }
+
+await standalone(import.meta.url, check);

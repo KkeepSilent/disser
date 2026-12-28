@@ -30,3 +30,14 @@ export function executionCosts(trade: Execution, rate: number) {
     (cents(Number(trade.realized_pnl)) - cents(gross) + cents(fees) + cents(spread) + cents(slippage)) / (100 * rate);
   return { fees, gross, fills: { spread, slippage, adjustment } };
 }
+
+// Approximate marked P/L, not the cash settlement at a future exit.
+// Entry fee was already paid. Exit price/fee/slippage are not known yet.
+export function markedPositionPnl(trade: Pick<Execution, "quantity" | "fee_entry"> & { side: "buy" | "sell"; entry_price: Numeric }, mark: number): number | null {
+  const entry = Number(trade.entry_price), quantity = Number(trade.quantity), fee = Number(trade.fee_entry ?? 0);
+  if (!Number.isFinite(mark) || mark <= 0 || !Number.isFinite(entry) || entry <= 0 ||
+    !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(fee) || fee < 0) return null;
+  const entryCents = Math.round(entry * quantity * 100), markCents = Math.round(mark * quantity * 100);
+  if (!Number.isSafeInteger(entryCents) || !Number.isSafeInteger(markCents)) return null;
+  return ((markCents - entryCents) * (trade.side === "buy" ? 1 : -1) - Math.round(fee * 100)) / 100;
+}

@@ -7,7 +7,7 @@ S40–S46, 16 December 2026.
 - Organiser creates and manages their own tournaments. Support reads and closes enquiries.
 - Staff role changes and disabling revoke existing sessions. Self-deletion/disabling/demotion and removal of the final active administrator are blocked. Multiple administrator accounts are now supported.
 - Enquiries have active/closed filters and 20-item pagination; the public message form is unchanged.
-- `/leaderboard` is learner-authenticated, ordered by balance, closed-trade net P&L, then latest profitable close; usernames and virtual totals are shown, never emails or credentials. Ineligible Auth users are excluded through a private helper without granting direct access to Auth tables.
+- `/leaderboard` is learner-authenticated, ordered by estimated personal equity (unavailable valuations are unranked), closed-trade net P&L, then latest profitable close; usernames and virtual totals are shown, never emails or credentials. Ineligible Auth users are excluded through a private helper without granting direct access to Auth tables.
 - `/tournaments` lists active/upcoming/past events using UTC dates and literal case-insensitive title search. Learners can register once or cancel. Registration for past events is blocked. Organisers edit their own events; admins manage all. Scoring, fees and prizes are outside this specification.
 - Navigation is Simulator → Tournaments → Learning. Clicking the username/balance opens the account.
 - Rewards now match all ten achievements: the original three milestones plus seven agreed cosmetic rewards, with no extra cash grants. Profile theme comes from the database, not browser storage. Default language follows `navigator.language`, with explicit choices preserved.

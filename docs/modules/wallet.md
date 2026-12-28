@@ -18,3 +18,5 @@ Inspect existing records for duplicates and incompatible amounts. Plan reconcili
 2. Precision is preserved and invalid debits are rejected.
 3. Simultaneous requests cannot create unintended funds.
 4. Unauthorized balance mutations or cross-scope access are denied.
+
+Price refresh accepts valid current quotes per asset and retains last-known values for missing or stale assets. The timestamp guard in `20261227190002_monotonic_asset_quotes.sql` prevents older concurrent refreshes from overwriting newer quotes. The order RPC continues to reject stale prices per asset.

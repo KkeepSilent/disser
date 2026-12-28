@@ -2,7 +2,7 @@
 
 ## Requirements
 - Profile: name, role, current balance, trades, lessons and tests counts.
-- Statistics: open/closed trades, winning/losing trades, completed lessons/tests; use clearly defined scopes and definitions.
+- Statistics: open/closed trades, winning/losing trades, lessons read and unique passed tests; use clearly defined scopes and definitions. For the personal course, count a lesson once if it has any perfect-score attempt, across all versions; retain individual attempts for analysis. Reading a lesson is not completing its practice stage. Previously awarded achievements and rewards stay intact; new test achievements use the unique lesson count.
 - Activity streak: consecutive days with eligible actions.
 - Achievements: description and obtained/locked status.
 - Daily rewards: calendar displaying claimed and available rewards.

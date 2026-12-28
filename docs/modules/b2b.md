@@ -42,3 +42,8 @@ Reset rules, note deletion and notifications, content review and billing details
 3. Students cannot list the class roster or retrieve peer data via guessed IDs.
 4. A class lesson is invisible outside its permitted membership.
 5. A class trade cannot alter personal holdings or another class's balances.
+
+## Regression and membership lifecycle
+Run `supabase/tests/class-peer-isolation.sql` on a disposable migrated database. It exercises two classmates, hidden drafts, independent grades and wallets, private notes, direct database grants and post-removal access. Staff access is separate from application class membership; a staff role by itself grants no class access.
+
+Removal revokes current access; it does not currently erase the historical class wallet/positions or all progress. Existing invitation codes can allow a removed member to rejoin. Before changing this behavior, decide whether removal means temporary access revocation or a permanent ban, and how historical grades, notes and balances should be retained. Do not delete education records or rotate all invites as an accidental side effect.

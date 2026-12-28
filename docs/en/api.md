@@ -4,7 +4,7 @@
 
 | Route | Method | Description |
 |---|---|---|
-| `/api/leaderboard` | GET | Learner-authenticated, balance/P&L ranking with pagination |
+| `/api/leaderboard` | GET | Learner-authenticated, estimated equity/P&L ranking; requires `valuation=equity`, paginated by `page`; outdated clients receive 409 |
 | `/api/tournaments` | GET | Learner-authenticated UTC date groups, title search and pagination |
 | `/api/tournaments/[id]/register` | POST/DELETE | Register/cancel the current learner, same-origin |
 | `/api/staff/tournaments` | GET/POST | Admin or organiser; organisers manage their own events |

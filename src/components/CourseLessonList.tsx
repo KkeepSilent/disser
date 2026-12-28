@@ -4,10 +4,12 @@ import { ContentPreview } from "@/components/ContentPreview";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AdaptiveReview } from "@/components/AdaptiveReview";
+import { nextCourseStep } from "@/lib/course-next-step";
 import type { Remediation } from "@/lib/remediation";
 import type { AssessmentSummary } from "@/lib/assessment";
 import { AssessmentPanel } from "@/components/AssessmentPanel";
 import { BookOpen, ArrowUpRight } from "lucide-react";
+import { LessonVideoPlayer } from "./LessonVideo";
 import { LessonDialog } from "@/components/LessonDialog";
 import { useLanguage } from "@/components/LanguageProvider";
 import { shuffle, type CourseLesson, type CourseProgress, type LocalizedText } from "@/lib/learning";
@@ -25,6 +27,7 @@ export function CourseLessonList() {
   const selectedLesson = lessons.find(lesson => lesson.id === selectedId);
   const selectedMaterial = (selectedLesson ? pick(selectedLesson.content, language) : undefined);
   const completed = lessons.filter(lesson => progress.some(item => item.lesson_id === lesson.id && item.passed && item.practice_completed_at)).length;
+  const next = nextCourseStep(lessons, progress, assessments.some(a => a.kind === "pre" && Boolean(a.completed_at)), assessments.some(a => a.kind === "post" && Boolean(a.completed_at)));
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError("");
@@ -52,6 +55,14 @@ export function CourseLessonList() {
     <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">{t("Учебный маршрут")}</h2><p className="text-sm text-muted">{t("Изучите материал и проверьте себя.")}</p></div><BookOpen className="text-steel" size={22} /></div>
     {!loading && lessons.length > 0 && <div className="mb-5"><p className="mb-2 text-sm text-muted">{t("Завершено этапов")}: {completed} / {lessons.length}. {t("Урок → тест → практика → следующий этап.")}</p><progress aria-label={t("Прогресс курса")} value={completed} max={lessons.length} className="h-2 w-full accent-accent" /></div>}
     {!loading && <AssessmentPanel summaries={assessments} canFinal={lessons.length > 0 && completed === lessons.length} onComplete={() => setRetry(value => value + 1)} />}
+    {!loading && !error && next && <section className="mb-5 rounded-md bg-paper p-3" aria-label={t("Рекомендуемый следующий шаг")}>
+      <h3 className="font-bold">{t("Рекомендуемый следующий шаг")}</h3>
+      {next.kind === "complete" ? <p>{t("Этап завершён")}: {t("После курса")}</p> : next.kind === "pre" || next.kind === "post" ?
+        <a className="text-steel underline" href="#assessment">{t(next.kind === "pre" ? "Начальный тест" : "Финальный тест")}</a> : "lessonId" in next ?
+        <><p className="my-2 text-sm">{t(next.kind === "review" ? "Повторите материал и попробуйте ещё раз." : next.kind === "practice" ? "Далее — практика" : "Изучите материал и проверьте себя.")}</p>
+        <button className="min-h-11 text-steel underline" type="button" onClick={() => { const lesson = lessons.find(l => l.id === next.lessonId && !l.locked); if (lesson) {setSelectedId(lesson.id); void markRead(lesson);} }}>
+          {pick(lessons.find(l => l.id === next.lessonId)!.content, language).title}</button></> : null}
+    </section>}
     {loading && <ContentPreview count={4} />}
     {error && <div role="alert" className="mb-4 rounded-md bg-coral/10 p-3 text-sm text-coral-deep">{t(error)} <button type="button" onClick={() => setRetry(n => n + 1)} className="underline">{t("Повторить")}</button></div>}
     {!loading && !error && !lessons.length && <p>{t("Уроки скоро появятся.")}</p>}
@@ -62,11 +73,12 @@ export function CourseLessonList() {
         return <button type="button" disabled={lesson.locked} key={`${lesson.id}:${lesson.version}`} aria-haspopup="dialog" aria-label={`${t(lesson.locked ? "Заблокирован" : "Открыть урок")}: ${material.title}`} onClick={() => { setSelectedId(lesson.id); void markRead(lesson); }} className="notebook-sheet notebook-card min-w-0 rounded-md text-left transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed">
             <span className="flex items-start justify-between gap-3"><span><span className="block text-xs font-semibold uppercase tracking-wide text-olive">{t("Модуль")} {index + 1} · {lesson.duration_minutes} {t("мин")}</span><span className="mt-1 block font-display text-lg font-semibold">{material.title}</span></span><ArrowUpRight size={18} aria-hidden="true" className="shrink-0 text-accent" /></span>
             <p className="mt-2 text-sm leading-5 text-muted">{material.description}</p>
-            <p className="mt-2 text-xs font-semibold text-steel">{lesson.locked ? t(assessments.some(item => item.kind === "pre" && item.completed_at) ? "Сначала завершите предыдущий урок: тест и практику." : "Сначала пройдите начальный тест.") : saved?.practice_completed_at ? t("Этап завершён") : saved?.score !== null && saved?.score !== undefined ? `${t("Результат теста")}: ${saved.score}/${saved.total} · ${t("Далее — практика")}` : `${lesson.question_count ?? lesson.quiz.length} · ${t("Вопросы для самопроверки")}`}</p>
+            <p className="mt-2 text-xs font-semibold text-steel">{lesson.locked ? t(assessments.some(item => item.kind === "pre" && item.completed_at) ? "Сначала завершите предыдущий урок: тест и практику." : "Сначала пройдите начальный тест.") : saved?.passed && saved.practice_completed_at ? t("Этап завершён") : saved?.score !== null && saved?.score !== undefined ? `${t("Результат теста")}: ${saved.score}/${saved.total} · ${t(saved.passed ? "Далее — практика" : "Повторите материал и попробуйте ещё раз.")}` : `${lesson.question_count ?? lesson.quiz.length} · ${t("Вопросы для самопроверки")}`}</p>
         </button>;
       })}
     </div>
     {selectedLesson && selectedMaterial && <LessonDialog key={`${selectedLesson.id}:${selectedLesson.version}`} title={selectedMaterial.title} onClose={() => setSelectedId(null)}>
+      {selectedLesson.video && <LessonVideoPlayer video={selectedLesson.video} scope="course" lessonId={selectedLesson.id} title={selectedMaterial.title} />}
       <div aria-label={`${t("Лекционный материал")}: ${selectedMaterial.title}`} className="space-y-4">
         <p className="rounded-md bg-paper p-3 font-medium">{selectedMaterial.goal}</p>
         {selectedMaterial.sections.map((section, i) => <section key={i}><h4 className="mb-2 font-bold">{section.title}</h4><div className="space-y-2 text-ink/80">{section.paragraphs.map((p, i) => <p key={i}>{p}</p>)}</div>{section.points && <ul className="mt-2 list-disc pl-5">{section.points.map((p, i) => <li key={i}>{p}</li>)}</ul>}</section>)}

@@ -34,3 +34,14 @@ test("no fabricated costs for missing quotes or future fills", () => {
   assert.equal(open.fills.slippage, 0.1);
   assert.equal(open.fills.adjustment, 0);
 });
+
+test("marked P/L includes paid fee once, reverses direction, and never invents missing quotes", () => {
+  const { markedPositionPnl } = loadTs("src/lib/execution-costs.ts");
+  const trade = { entry_price: 100, quantity: 2, fee_entry: 0.20 };
+  assert.equal(markedPositionPnl({ ...trade, side: "buy" }, 110), 19.8);
+  assert.equal(markedPositionPnl({ ...trade, side: "sell" }, 90), 19.8);
+  assert.equal(markedPositionPnl({ ...trade, side: "sell" }, 110), -20.2);
+  assert.equal(markedPositionPnl({ ...trade, side: "buy" }, 100), -0.2);
+  assert.equal(markedPositionPnl({ ...trade, side: "buy" }, 0), null);
+  assert.equal(markedPositionPnl({ ...trade, side: "buy" }, NaN), null);
+});

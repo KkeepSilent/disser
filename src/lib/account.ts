@@ -8,7 +8,7 @@ export const achievementCatalog = [
   { id: "streak_7", title: "Неделя практики", description: "Заниматься 7 дней подряд" },
   { id: "streak_30", title: "Месяц практики", description: "Заниматься 30 дней подряд" },
   { id: "lessons_3", title: "Три урока", description: "Прочитать 3 урока" },
-  { id: "tests_5", title: "Пять тестов", description: "Успешно пройти 5 тестов, включая повторные попытки" }
+  { id: "tests_5", title: "Пять тестов", description: "Успешно пройти тесты пяти разных уроков" }
 ] as const;
 export const rewardCatalog = [
   { id: "first_login", title: "Приветственная рамка", description: "Особая рамка свечного графика", type: "chart_frame", mark: "◇" },

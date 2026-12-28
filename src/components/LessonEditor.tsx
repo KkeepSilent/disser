@@ -1,4 +1,5 @@
 "use client";
+import { LessonVideoField, finishVideo, initialVideo } from "./LessonVideo";
 import { useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { staffRequest } from "@/lib/staff-request";
@@ -14,6 +15,7 @@ export function LessonEditor({ lesson, onCancel, onSaved }: { lesson?: EditableL
   const { t } = useLanguage();
   const [language, setLanguage] = useState<"ru" | "en" | "kk">("ru");
   const [draft, setDraft] = useState<EditableLesson>(() => lesson ? structuredClone(lesson) : ({ id: "", slug: "", position: 0, duration_minutes: 10, published: false, version: 1, content: { ru: emptyMaterial(), en: emptyMaterial() }, quiz: [emptyQuestion()] }));
+  const [videoDraft, setVideoDraft] = useState(() => initialVideo(lesson?.video));
   const [pending, setPending] = useState(false);
   const [autoTranslate, setAutoTranslate] = useState(!lesson);
   const [sourceLanguage, setSourceLanguage] = useState<"ru" | "en">("ru");
@@ -84,7 +86,9 @@ export function LessonEditor({ lesson, onCancel, onSaved }: { lesson?: EditableL
     try {
       let clean = cleanDraft();
       if (autoTranslate && translatedSource !== sourceFingerprint(clean)) clean = await translateDraft(clean);
-      await staffRequest(lesson ? `/api/staff/lessons/${lesson.id}` : "/api/staff/lessons", lesson ? "PUT" : "POST", clean);
+      const video = await finishVideo(videoDraft, "course", lesson?.id);
+      setVideoDraft(initialVideo(video));
+      await staffRequest(lesson ? `/api/staff/lessons/${lesson.id}` : "/api/staff/lessons", lesson ? "PUT" : "POST", { ...clean, video });
       onSaved();
     } catch (error) { setError(error instanceof Error ? error.message : "Не удалось сохранить урок."); }
     finally { setPending(false); }
@@ -95,6 +99,7 @@ export function LessonEditor({ lesson, onCancel, onSaved }: { lesson?: EditableL
       <fieldset disabled={pending} className="min-w-0 space-y-5">
         <div className="grid gap-3 sm:grid-cols-3"><Field label="Код урока" value={draft.slug} onChange={slug => setDraft({ ...draft, slug })} /><label className="text-sm font-medium">{t("Порядок")}<input type="number" min={0} max={10000} required value={draft.position} onChange={e => setDraft({ ...draft, position: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-md border border-ink/20 px-3" /></label><label className="text-sm font-medium">{t("Длительность, мин")}<input type="number" min={1} max={240} required value={draft.duration_minutes} onChange={e => setDraft({ ...draft, duration_minutes: Number(e.target.value) })} className="mt-1 h-11 w-full rounded-md border border-ink/20 px-3" /></label></div>
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={draft.published} onChange={e => setDraft({ ...draft, published: e.target.checked })} />{t("Опубликовать для посетителей")}</label>
+        <LessonVideoField draft={videoDraft} onChange={setVideoDraft} existing={Boolean(lesson)} />
         <div className="flex gap-2" role="group" aria-label={t("Язык материала")}>{(["ru", "en", "kk"] as const).map(value => <button type="button" key={value} aria-pressed={language === value} onClick={() => setLanguage(value)} className={`min-h-11 rounded-md border px-4 font-medium ${language === value ? "border-steel bg-steel text-white" : "border-ink/20 bg-white"}`}>{value === "ru" ? "Русский" : value === "kk" ? "Қазақша" : "English"}</button>)}</div>
         {language === "kk" && <div className="space-y-3 rounded-md border border-steel/30 p-4">
           <p className="text-sm text-muted">{t(kazakhMissing ? "Казахской версии пока нет: посетители с казахским интерфейсом видят русский текст урока." : "Казахская версия необязательна, но если она есть, заполните её полностью, включая тест.")}</p>

@@ -1,15 +1,12 @@
 import { pageBootstrap } from "@/lib/server/bootstrap";
 import type { Metadata } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
+import "./fonts.css";
 import "./globals.css";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { siteUrl } from "@/lib/site";
 import { ErrorMonitoring } from "@/components/ErrorMonitoring";
 import { SiteFooter } from "@/components/SiteFooter";
 import { PreferencesProvider } from "@/components/PreferencesProvider";
-
-const inter = Inter({ subsets: ["latin", "cyrillic"], variable: "--font-body", display: "swap" });
-const playfair = Playfair_Display({ subsets: ["latin", "cyrillic"], variable: "--font-heading", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -30,7 +27,7 @@ export default async function RootLayout({
 }>) {
   const bootstrap = await pageBootstrap();
   return (
-    <html lang="ru" suppressHydrationWarning className={`${inter.variable} ${playfair.variable}${bootstrap.preferences?.theme === "dark" ? " dark" : ""}`}>
+    <html lang="ru" suppressHydrationWarning className={bootstrap.preferences?.theme === "dark" ? "dark" : undefined}>
       <body><PreferencesProvider initial={bootstrap.preferences}><LanguageProvider><ErrorMonitoring enabled={Boolean(process.env.SENTRY_DSN)} />{children}<SiteFooter /></LanguageProvider></PreferencesProvider></body>
     </html>
   );

@@ -10,3 +10,5 @@ TZ-*.md
 supabase/.temp/
 .local/
 site/
+
+/marketlab-install.sql

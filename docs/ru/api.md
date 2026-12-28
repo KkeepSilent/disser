@@ -8,7 +8,7 @@
 
 | Метод | Путь | Доступ | Реализация |
 |---|---|---|---|
-| GET | `/api/leaderboard` | Учебная сессия; рейтинг по 20 записей, `page` | [route.ts](../../src/app/api/leaderboard/route.ts) |
+| GET | `/api/leaderboard` | Учебная сессия; рейтинг капитала по 20 записей, `valuation=equity`, `page`; старый клиент получает 409 | [route.ts](../../src/app/api/leaderboard/route.ts) |
 | GET | `/api/tournaments` | Учебная сессия; `status=active/upcoming/past`, `q`, `page` | [route.ts](../../src/app/api/tournaments/route.ts) |
 | POST, DELETE | `/api/tournaments/[id]/register` | Учебная сессия; своя регистрация, same-origin, 30/min/IP | [route.ts](../../src/app/api/tournaments/[id]/register/route.ts) |
 | GET, POST | `/api/staff/tournaments` | admin/organizer; организатор видит свои записи; POST same-origin, 20/min/IP | [route.ts](../../src/app/api/staff/tournaments/route.ts) |

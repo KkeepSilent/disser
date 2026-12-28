@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { matchesSecret } from "@/lib/server/auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 import { refreshStorageQuotes } from "@/lib/server/storage";
+import { telegramSettingsUrl } from "@/lib/server/telegram-site";
 import { storageAssets } from "@/lib/storage";
 import { makeReport, summarize, type Operation } from "@/lib/server/telegram-report";
 
@@ -38,12 +39,13 @@ export async function POST(request:Request){
       if(!/^\/(start|link)(\s|$)/.test(cmd)&&cmd!=="Получить код")
         return reply("Сначала привяжите личный аккаунт MarketLab.",keys);
       if(!await limit("telegram-issue",5,600))return reply("Повторите через 10 минут.",keys);
+      const settingsUrl=telegramSettingsUrl(process.env.SITE_URL);
       const code=randomBytes(6).toString("hex").toUpperCase();
       const issued=await db.rpc("telegram_issue",{p_chat:chat,p_message:m.message_id,p_hash:createHash("sha256").update(code).digest("hex")});
       if(issued.error)throw issued.error;
       if(!issued.data)return new Response(null);
       return Response.json({method:"sendMessage",chat_id:chat,parse_mode:"HTML",text:
-        "Код MarketLab: <code>"+code+"</code>\nДействует 10 минут. Никому его не сообщайте.\nВведите код в https://disser-omega.vercel.app/account/settings и нажмите «Меню».",
+        "Код MarketLab: <code>"+code+"</code>\nДействует 10 минут. Никому его не сообщайте.\nВведите код в "+settingsUrl+" и нажмите «Меню».",
         reply_markup:{keyboard:keys,resize_keyboard:true}});
     }
     const save=async(fields:Record<string,unknown>)=>{

@@ -1,5 +1,5 @@
 "use client";
-import { executionCosts, type Execution } from "@/lib/execution-costs";
+import { executionCosts, markedPositionPnl, type Execution } from "@/lib/execution-costs";
 import { formatMoney as formatUsd } from "@/lib/format";
 import { localeOf } from "@/lib/translations";
 import { ContentPreview } from "@/components/ContentPreview";
@@ -21,6 +21,7 @@ import type { Candle, MentorFeedback, Trade, TradeSide } from "@/lib/types";
 import type { AccountDashboard } from "@/lib/account";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { refreshMilliseconds } from "@/lib/preferences";
+import { isDefinitiveScenarioOrderRejection, isScenarioOrderReceipt, parsePendingScenarioOrder, scenarioOrderStorageKey, type ScenarioOrder } from "@/lib/scenario-order";
 
 const JOURNAL_PAGE_SIZE = 5;
 
@@ -28,6 +29,7 @@ type StoredTrade = Execution & {
   id: string;
   user_id: string;
   scenario_id: string;
+  session_id?: string | null;
   asset_symbol: string;
   side: TradeSide;
   entry_price: number | string;
@@ -93,12 +95,34 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState<ScenarioOrder | null>(null);
+  const [orderReady, setOrderReady] = useState(false);
   const [closingTradeIds, setClosingTradeIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [networkError, setNetworkError] = useState("");
   const [notice, setNotice] = useState("");
   const [journalPage, setJournalPage] = useState(1);
   const mutation = useRef(false);
+  useEffect(() => {
+    try { setPendingOrder(parsePendingScenarioOrder(window.sessionStorage.getItem(scenarioOrderStorageKey(userId)))); }
+    catch { setPendingOrder(null); }
+    setOrderReady(true);
+  }, [userId]);
+  function rememberOrder(order: ScenarioOrder) {
+    // Store before sending. A reload retains the exact request, not the latest quote.
+    try { window.sessionStorage.setItem(scenarioOrderStorageKey(userId), JSON.stringify(order)); }
+    catch { /* The in-memory key still protects retries in this mounted screen. */ }
+    setPendingOrder(order);
+  }
+  function forgetOrder(requestId: string) {
+    // A response can arrive after this component was remounted. Never clear a
+    // different, more recent pending request saved by the new screen.
+    try {
+      const key = scenarioOrderStorageKey(userId);
+      if (parsePendingScenarioOrder(window.sessionStorage.getItem(key))?.request_id === requestId) window.sessionStorage.removeItem(key);
+    } catch { /* The in-memory state is sufficient in this mounted screen. */ }
+    setPendingOrder(current => current?.request_id === requestId ? null : current);
+  }
   const session = useRef("");
   const lastSnapshot = useRef(0);
   const pollController = useRef<AbortController | null>(null);
@@ -134,7 +158,7 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
   const marketFinished = hasSnapshot && live.status === "completed";
   const practiceRisk = balance > 0 && parsedStop !== null ? ((Math.abs(currentPrice - parsedStop) + currentPrice * .0004) * parsedQuantity + Math.round(estimatedFee * 100) / 100 + Math.round(parsedStop * parsedQuantity * .001 * 100) / 100) / balance * 100 : Infinity;
   const practiceError = practiceLessonId ? entryReason.trim().length < 10 ? "Запишите причину входа: минимум 10 символов." : parsedStop === null ? "Для учебной практики задайте стоп-лосс." : practiceRisk > 3 ? "Учебный риск с издержками выше 3%. Уменьшите количество или расстояние до стопа." : null : null;
-  const tradeDisabled = !hasSnapshot || !connected || loading || pending || closingTradeIds.length > 0 || marketFinished || Boolean(practiceError || quantityError || fundsError || liquidityError || !userId || stopValueError);
+  const tradeDisabled = !orderReady || Boolean(pendingOrder) || !hasSnapshot || !connected || loading || pending || closingTradeIds.length > 0 || marketFinished || Boolean(practiceError || quantityError || fundsError || liquidityError || !userId || stopValueError);
   const tradeReason = loading ? "" : !connected ? "Нет свежих данных. Ожидаем соединения…" : marketFinished ? "Сеанс завершён." : quantityError ?? fundsError ?? liquidityError ?? practiceError;
 
   const applyState = useCallback((data: LiveState) => {
@@ -241,13 +265,51 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
     }
   }
 
+  async function submitOrder(order: ScenarioOrder) {
+    if (mutation.current) return;
+    mutation.current = true;
+    pollController.current?.abort();
+    rememberOrder(order);
+    setPending(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/trades", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(order), signal: AbortSignal.timeout(20000)
+      });
+      if (response.status === 401) { window.location.replace("/login"); return; }
+      const data = await response.json();
+      if (!response.ok) {
+        if (isDefinitiveScenarioOrderRejection(response.status, data)) forgetOrder(order.request_id);
+        throw new Error(data.error ?? "Не удалось выполнить действие.");
+      }
+      if (!isScenarioOrderReceipt(data, order.request_id)) throw new Error("Сервер не подтвердил запрос.");
+      // A replay is a receipt, not a new order. Polling will refresh the current
+      // market and wallet even if the original scenario or lesson has changed.
+      if (!data.replayed && order.scenario_id === scenarioId && order.lesson_id === (practiceLessonId ?? null)) {
+        const state = data as unknown as LiveState;
+        applyState(state);
+        if (state.trade) {
+          setJournalPage(1);
+          onFeedback(analyzeTrade(toMentorTrade(state.trade), visibleTrades.map(toMentorTrade).filter(trade => trade.id !== state.trade!.id), balance));
+        }
+      }
+      forgetOrder(order.request_id);
+      setNotice(data.replayed ? "Сделка уже сохранена. Повторного списания не было." : "Сделка сохранена, баланс обновлён.");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Не удалось выполнить действие.");
+    } finally {
+      mutation.current = false;
+      setPending(false);
+    }
+  }
+
   async function openTrade(side: TradeSide) {
-    if (tradeDisabled || (side === "buy" ? buyStopError : sellStopError)) return;
-    const data = await act("/api/trades", { side, quantity: parsedQuantity, stop_loss: parsedStop, expected_price: currentPrice });
-    if (!data?.trade) return;
-    setJournalPage(1);
-    onFeedback(analyzeTrade(toMentorTrade(data.trade), visibleTrades.map(toMentorTrade), balance));
-    setNotice("Сделка сохранена, баланс обновлён.");
+    if (tradeDisabled || mutation.current || (side === "buy" ? buyStopError : sellStopError)) return;
+    await submitOrder({ request_id: crypto.randomUUID(), scenario_id: scenarioId, session_id: sessionId,
+      lesson_id: practiceLessonId ?? null, entry_reason: entryReason, side, quantity: parsedQuantity,
+      stop_loss: parsedStop, expected_price: currentPrice });
   }
 
   async function closeTrade(trade: StoredTrade) {
@@ -346,6 +408,11 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
             <TradeButton disabled={tradeDisabled || Boolean(buyStopError)} loading={pending} label="Buy" side="buy" onClick={() => void openTrade("buy")} />
             <TradeButton disabled={tradeDisabled || Boolean(sellStopError)} loading={pending} label="Sell" side="sell" onClick={() => void openTrade("sell")} />
           </div>
+          {pendingOrder && <div role="status" className="mt-3 rounded-md border border-ink/15 bg-white p-3 text-sm">
+            <p>{t("Результат предыдущего ордера неизвестен. Повторите тот же запрос.")}</p>
+            <p className="mt-1 text-xs text-muted">{pendingOrder.side.toUpperCase()} · {pendingOrder.quantity} · {pendingOrder.scenario_id}</p>
+            <button type="button" className="mt-2 min-h-11 w-full rounded-md bg-accent px-3 font-semibold text-white disabled:opacity-50" disabled={pending || closingTradeIds.length > 0} onClick={() => void submitOrder(pendingOrder)}>{t("Повторить")}</button>
+          </div>}
           {hasSnapshot && !quantityError && <p className="mt-3 text-xs leading-5 text-muted">{t("Комиссия входа")}: ≈ {formatMoney(estimatedFee)} · {t("Спред")}: 0,04%. {t("Проскальзывание")}: 0–0,02%. {t("Лимит количества")}: {live?.execution_terms?.liquidity_quantity.toFixed(4) ?? "—"} {scenario.asset}.</p>}
           {hasSnapshot && !stopValueError && Boolean(buyStopError) !== Boolean(sellStopError) && (
             <p className="mt-2 text-xs text-muted">{t(sellStopError ? "Этот стоп подходит для Buy." : "Этот стоп подходит для Sell.")}</p>
@@ -381,6 +448,10 @@ export function Simulator({ userId, balance, feedback, onBalanceChange, onFeedba
                 <div className="min-w-0"><dt className="text-muted">{t("Риск")}</dt><dd className="font-medium tabular-nums">{formatPercent(Number(trade.risk_percent))}</dd></div>
               </dl>
               {notes.filter(n => n.trade_id === trade.id).map((n,i) => <p key={i} className="rounded bg-paper p-2 text-sm"><strong>{t("Заметка преподавателя")}</strong> · {n.note}</p>)}
+              {trade.status === "open" && trade.session_id === sessionId && connected && (() => {
+                const marked = markedPositionPnl(trade, currentPrice);
+                return marked === null ? null : <p className="text-xs text-muted">{t("Оценочный результат без расходов выхода")}: {formatSignedMoney(marked)}</p>;
+              })()}
               <TradeCosts trade={trade} />
               {trade.status === "open" && <div className="flex justify-end"><button className="min-h-11 rounded-md border border-ink/15 bg-paper px-3 text-xs font-semibold disabled:opacity-60" disabled={pending || closingTradeIds.includes(trade.id)} onClick={() => void closeTrade(trade)} type="button">{closingTradeIds.includes(trade.id) ? t("Обработка…") : t("Закрыть")}</button></div>}
             </li>)}

@@ -1,4 +1,6 @@
--- TradeMind schema. Run once in Supabase SQL Editor as the project owner.
+-- TradeMind schema snapshot; for a NEW and empty Supabase project only.
+-- Snapshot through: 20261222152805
+-- Use node scripts/prepare-schema.mjs to add later migrations; do NOT replay older files.
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
@@ -2974,3 +2976,309 @@ begin
 end $$;
 revoke all on function public.create_organization_teacher(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.create_organization_teacher(uuid,text,text) to service_role;
+
+-- BEGIN included migration: 20261221000100_telegram_link.sql
+create table public.telegram_chats (
+  telegram_id bigint primary key,
+  user_id uuid unique references public.app_users(id) on delete cascade,
+  message_id bigint not null,
+  code_hash text unique,
+  expires_at timestamptz not null
+);
+alter table public.telegram_chats enable row level security;
+revoke all on public.telegram_chats from public, anon, authenticated;
+grant select,insert,update,delete on public.telegram_chats to service_role;
+
+create function public.telegram_issue(p_chat bigint, p_message bigint, p_hash text)
+returns boolean language sql set search_path = public as $$
+  with issued as (
+    insert into telegram_chats as c (telegram_id,message_id,code_hash,expires_at)
+    values (p_chat,p_message,p_hash,now()+interval '10 minutes')
+    on conflict (telegram_id) do update set
+      message_id=excluded.message_id, code_hash=excluded.code_hash, expires_at=excluded.expires_at
+    where c.user_id is null and c.message_id < excluded.message_id
+    returning 1
+  ) select exists(select from issued)
+$$;
+create function public.telegram_confirm(p_user uuid,p_hash text)
+returns boolean language plpgsql set search_path = public as $$
+begin
+  update telegram_chats set user_id=p_user, code_hash=null
+  where code_hash=p_hash and expires_at>clock_timestamp() and user_id is null;
+  return found;
+exception when unique_violation then return false;
+end
+$$;
+revoke all on function public.telegram_issue(bigint,bigint,text), public.telegram_confirm(uuid,text) from public, anon, authenticated;
+grant execute on function public.telegram_issue(bigint,bigint,text), public.telegram_confirm(uuid,text) to service_role;
+
+alter table public.telegram_chats
+  add column weekly boolean not null default false,
+  add column alerts boolean not null default false,
+  add column tournaments boolean not null default false,
+  add column tracked text[] not null default '{}';
+
+create table public.telegram_delivery (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.app_users(id) on delete cascade,
+  chat bigint not null references public.telegram_chats(telegram_id) on delete cascade,
+  kind text not null, event text not null, body text not null,
+  created_at timestamptz not null default now(), next_try timestamptz default now(),
+  unique(user_id,kind,event)
+);
+alter table public.telegram_delivery enable row level security;
+revoke all on public.telegram_delivery from public,anon,authenticated;
+grant all on public.telegram_delivery to service_role;
+
+create function public.telegram_reset_link() returns trigger language plpgsql set search_path=public as $$
+begin
+  if new.user_id is distinct from old.user_id then
+    new.weekly=false; new.alerts=false; new.tournaments=false; new.tracked='{}';
+  end if;
+  delete from telegram_delivery where chat=old.telegram_id and next_try is not null and
+    (new.user_id is distinct from old.user_id or
+     (kind='weekly' and not new.weekly) or (kind='alerts' and not new.alerts) or
+     (kind='tournaments' and not new.tournaments));
+  return new;
+end $$;
+create trigger telegram_reset before update on public.telegram_chats for each row execute function public.telegram_reset_link();
+
+create function public.telegram_new_tournament() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  insert into telegram_delivery(user_id,chat,kind,event,body)
+    select user_id,telegram_id,'tournaments',new.id::text,'Новый турнир: '||new.title||' · '||new.event_date
+    from telegram_chats where user_id is not null and tournaments;
+  return new;
+end $$;
+create trigger telegram_tournament after insert on public.tournaments for each row execute function public.telegram_new_tournament();
+
+create function public.telegram_market_events() returns void language plpgsql set search_path=public as $$
+declare
+  today date := (now() at time zone 'UTC')::date;
+begin
+  with assets as (
+    select c.user_id,c.telegram_id,c.weekly,c.alerts,a.symbol from telegram_chats c
+    cross join lateral (
+      select unnest(c.tracked) symbol union select b.symbol from user_asset_balances b
+      where b.user_id=c.user_id and (b.available>0 or b.staked>0)
+    ) a where c.user_id is not null and (c.weekly or c.alerts)
+  ), changes as (
+    select a.*,100*(p.price_usd/d.price_usd-1) daily,round(100*(p.price_usd/w.price_usd-1),2) weekly_pct
+    from assets a join asset_quotes p on p.symbol=a.symbol
+    left join lateral (select price_usd from spot_quote_history h where h.symbol=p.symbol
+      and h.quoted_at between p.quoted_at-interval '24 hours 10 minutes' and p.quoted_at-interval '24 hours'
+      order by h.quoted_at desc limit 1) d on true
+    left join lateral (select price_usd from spot_quote_history h where h.symbol=p.symbol
+      and h.quoted_at between p.quoted_at-interval '7 days 10 minutes' and p.quoted_at-interval '7 days'
+      order by h.quoted_at desc limit 1) w on true
+    where p.quoted_at between now()-interval '6 minutes' and now()+interval '30 seconds'
+  )
+  insert into telegram_delivery(user_id,chat,kind,event,body)
+    select user_id,telegram_id,'alerts',today||':'||symbol,symbol||' за сутки: '||round(daily,2)||'%'
+    from changes where alerts and abs(daily)>=5
+    union all
+    select user_id,telegram_id,'weekly',today::text,'Изменение цен за неделю:'||chr(10)||
+      string_agg(symbol||'  '||weekly_pct||'%',chr(10) order by symbol)
+    from changes where weekly and weekly_pct is not null and extract(isodow from today)=1
+      and extract(hour from now() at time zone 'UTC')=9
+    group by user_id,telegram_id
+    on conflict do nothing;
+  delete from telegram_delivery where created_at<now()-interval '30 days';
+end $$;
+
+create function public.telegram_claim() returns setof public.telegram_delivery language sql set search_path=public as $$
+  with candidates as (
+    select d.id from telegram_delivery d join telegram_chats c on c.telegram_id=d.chat and c.user_id=d.user_id
+    where d.next_try<=now() and case d.kind when 'weekly' then c.weekly when 'alerts' then c.alerts else c.tournaments end
+    order by d.id limit 10 for update of d skip locked
+  ) update telegram_delivery d set next_try=now()+interval '5 minutes'
+    from candidates where d.id=candidates.id returning d.*
+$$;
+revoke all on function public.telegram_market_events(),public.telegram_claim(),public.telegram_new_tournament(),public.telegram_reset_link() from public,anon,authenticated;
+grant execute on function public.telegram_market_events(),public.telegram_claim() to service_role;
+-- END included migration: 20261221000100_telegram_link.sql
+
+-- BEGIN included migration: 20261222000100_storage_minimum.sql
+-- Recheck the execution quote atomically if it changed after the API preview.
+-- Existing trades and retries keep their original settlement.
+alter table public.storage_transactions
+  add constraint storage_buy_minimum check (
+    action <> 'buy' or (price_usd is not null and price_usd * quantity >= 0.01)
+  ) not valid;
+-- END included migration: 20261222000100_storage_minimum.sql
+
+-- BEGIN included migration: 20261222152805_isolated_class_practice.sql
+-- Personal trades and historical notes are intentionally left in place.
+-- Only class positions can be reviewed or annotated by teachers from now on.
+create table public.class_wallets (
+  class_id uuid not null references public.teaching_classes on delete cascade,
+  student_id uuid not null references public.app_users on delete cascade,
+  available numeric(18,2) not null default 25000 check(available >= 0),
+  primary key (class_id, student_id)
+);
+create table public.class_positions (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null,
+  student_id uuid not null,
+  request_id uuid not null,
+  asset_symbol text not null references public.storage_assets(symbol),
+  side text not null check (side in ('buy','sell')),
+  quantity numeric(24,12) not null check(quantity>0),
+  entry_price numeric not null check(entry_price>0),
+  collateral numeric(18,2) not null check(collateral>0),
+  exit_price numeric check(exit_price>0),
+  realized_pnl numeric(18,2),
+  created_at timestamptz not null default now(),
+  closed_at timestamptz,
+  note text check(length(trim(note)) between 1 and 1000),
+  unique(class_id,student_id,request_id),
+  foreign key (class_id,student_id) references public.class_wallets on delete cascade,
+  check((exit_price is null)=(closed_at is null) and (closed_at is null)=(realized_pnl is null))
+);
+create index class_positions_history on public.class_positions(class_id,student_id,created_at desc,id desc);
+alter table public.class_wallets enable row level security;
+alter table public.class_positions enable row level security;
+revoke all on public.class_wallets,public.class_positions from public,anon,authenticated;
+grant select,insert,update on public.class_wallets,public.class_positions to service_role;
+
+create function public.class_progress_summary(p_student uuid)
+returns jsonb language sql stable security invoker set search_path='' as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id',c.id,'name',c.name,'available',coalesce(w.available,25000),
+    'lessons',progress.assigned,'read',progress.opened,'submitted',progress.submitted,
+    'trades',positions.total,'reserved',positions.reserved,'result',positions.result
+  ) order by c.name,c.id),'[]')
+  from public.class_members m join public.teaching_classes c on c.id=m.class_id
+  left join public.class_wallets w on w.class_id=m.class_id and w.student_id=m.student_id
+  cross join lateral (
+    select count(*) assigned,count(p.read_at) opened,count(p.score) submitted
+    from public.class_lessons l left join public.class_progress p
+      on p.lesson_id=l.id and p.version=l.version and p.student_id=m.student_id
+    where l.published and l.class_id=m.class_id
+  ) progress
+  cross join lateral (
+    select count(*) total,coalesce(sum(collateral) filter(where closed_at is null),0) reserved,
+      coalesce(sum(realized_pnl),0) result
+    from public.class_positions t where t.class_id=m.class_id and t.student_id=m.student_id
+  ) positions
+  where m.student_id=p_student
+$$;
+
+create function public.class_practice_state(p_student uuid,p_class uuid,p_offset integer)
+returns jsonb language plpgsql stable security invoker set search_path='' as $$
+begin
+  if not exists(select 1 from public.class_members where class_id=p_class and student_id=p_student) then
+    raise exception 'Нет доступа к классу.' using errcode='P0403';
+  end if;
+  return jsonb_build_object(
+    'available',coalesce((select available from public.class_wallets where class_id=p_class and student_id=p_student),25000),
+    'quotes',(select jsonb_agg(jsonb_build_object('symbol',a.symbol,'price_usd',q.price_usd,'quoted_at',q.quoted_at) order by a.symbol)
+      from public.storage_assets a left join public.asset_quotes q on q.symbol=a.symbol),
+    'count',(select count(*) from public.class_positions where class_id=p_class and student_id=p_student),
+    'positions',coalesce((select jsonb_agg(to_jsonb(t) order by t.closed_at is null desc,t.created_at desc,t.id desc)
+      from (select id,asset_symbol,side,quantity,entry_price,exit_price,collateral,realized_pnl,created_at,closed_at,note
+        from public.class_positions where class_id=p_class and student_id=p_student
+        order by closed_at is null desc,created_at desc,id desc limit 10 offset p_offset) t),'[]')
+  );
+end $$;
+
+-- Full notional is reserved on both sides. A short cannot lose more than its collateral.
+create function public.class_practice_order(p_student uuid,p_class uuid,p_action text,p_trade uuid,
+  p_symbol text,p_quantity numeric,p_request uuid)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare pos public.class_positions%rowtype; cash numeric; price numeric; cost numeric; pnl numeric;
+begin
+  perform 1 from public.class_members where class_id=p_class and student_id=p_student for share;
+  if not found then raise exception 'Нет доступа к классу.' using errcode='P0403'; end if;
+  insert into public.class_wallets(class_id,student_id) values(p_class,p_student) on conflict do nothing;
+  select available into cash from public.class_wallets where class_id=p_class and student_id=p_student for update;
+  if p_action='close' then
+    select * into pos from public.class_positions where id=p_trade and class_id=p_class and student_id=p_student for update;
+    if not found then raise exception 'Сделка недоступна.' using errcode='P0403'; end if;
+    if pos.closed_at is not null then return public.class_practice_state(p_student,p_class,0); end if;
+    p_symbol:=pos.asset_symbol;
+  else
+    if p_action is null or p_action not in ('buy','sell') or p_request is null or p_symbol is null
+       or p_quantity is null or p_quantity<=0 or p_quantity>=1000000000000 or trunc(p_quantity,12)<>p_quantity then
+      raise exception 'Проверьте монету и количество.' using errcode='22023';
+    end if;
+    select * into pos from public.class_positions where class_id=p_class and student_id=p_student and request_id=p_request;
+    if found then
+      if (pos.asset_symbol,pos.side,pos.quantity) is distinct from (p_symbol,p_action,p_quantity) then
+        raise exception 'Повторный запрос содержит другие данные.' using errcode='P0409';
+      end if;
+      return public.class_practice_state(p_student,p_class,0);
+    end if;
+  end if;
+  select price_usd into price from public.asset_quotes where symbol=p_symbol
+    and quoted_at between clock_timestamp()-interval '6 minutes' and clock_timestamp()+interval '30 seconds';
+  if not found then raise exception 'Обновите цены перед сделкой.' using errcode='P0409'; end if;
+  if p_action='close' then
+    pnl:=greatest(-pos.collateral,round((price-pos.entry_price)*pos.quantity*(case when pos.side='buy' then 1 else -1 end),2));
+    update public.class_positions set exit_price=price,closed_at=now(),realized_pnl=pnl where id=pos.id;
+    cash:=cash+pos.collateral+pnl;
+  else
+    if price*p_quantity<0.01 then raise exception 'Минимальная сумма — $0.01.' using errcode='22023'; end if;
+    cost:=ceil(price*p_quantity*100)/100;
+    if cost>cash then raise exception 'Недостаточно средств для покупки.' using errcode='P0409'; end if;
+    insert into public.class_positions(class_id,student_id,request_id,asset_symbol,side,quantity,entry_price,collateral)
+      values(p_class,p_student,p_request,p_symbol,p_action,p_quantity,price,cost);
+    cash:=cash-cost;
+  end if;
+  update public.class_wallets set available=cash where class_id=p_class and student_id=p_student;
+  return public.class_practice_state(p_student,p_class,0);
+end $$;
+
+create or replace function public.teacher_student_trades(p_teacher uuid,p_class uuid,p_student uuid,p_offset integer)
+returns jsonb language plpgsql stable security invoker set search_path='' as $$
+begin
+  if not exists(select 1 from public.teaching_classes c join public.class_members m on m.class_id=c.id
+    where c.id=p_class and c.teacher_id=p_teacher and m.student_id=p_student) then
+    raise exception 'Нет доступа к классу.' using errcode='P0403';
+  end if;
+  return (select coalesce(jsonb_agg(to_jsonb(row) order by row.created_at desc,row.id desc),'[]') from (
+    select id,asset_symbol,side,quantity,entry_price,exit_price,created_at,note,realized_pnl
+    from public.class_positions where class_id=p_class and student_id=p_student
+    order by created_at desc,id desc limit 10 offset p_offset
+  ) row);
+end $$;
+
+create or replace function public.save_class_note(p_teacher uuid,p_class uuid,p_trade uuid,p_note text)
+returns void language plpgsql security invoker set search_path='' as $$
+begin
+  update public.class_positions t set note=trim(p_note)
+    from public.teaching_classes c join public.class_members m on m.class_id=c.id
+    where t.id=p_trade and t.class_id=p_class and c.id=p_class and c.teacher_id=p_teacher and t.student_id=m.student_id;
+  if not found then raise exception 'Сделка недоступна.' using errcode='P0403'; end if;
+end $$;
+
+create or replace function public.submit_class_lesson(p_student uuid,p_lesson uuid,p_version integer,p_answers jsonb)
+returns void language plpgsql security invoker set search_path='' as $$
+declare lesson public.class_lessons%rowtype; points integer; size integer;
+begin
+  select l.* into lesson from public.class_lessons l join public.class_members m on l.class_id=m.class_id
+    where l.id=p_lesson and l.published and m.student_id=p_student for share of l,m;
+  if not found then raise exception 'Урок недоступен.' using errcode='P0403'; end if;
+  if lesson.version<>p_version then raise exception 'Урок обновлён.' using errcode='P0409'; end if;
+  if p_answers is null then
+    insert into public.class_progress(lesson_id,version,student_id) values(p_lesson,p_version,p_student) on conflict do nothing;
+    return;
+  end if;
+  size:=jsonb_array_length(lesson.questions);
+  if jsonb_typeof(p_answers)<>'array' or jsonb_array_length(p_answers)<>size or exists(
+    select 1 from jsonb_array_elements(p_answers) v where v not in ('0'::jsonb,'1'::jsonb,'2'::jsonb,'3'::jsonb)
+  ) then raise exception 'Проверьте ответы.' using errcode='22023'; end if;
+  select count(*) into points from jsonb_array_elements(lesson.questions) with ordinality as items(q,n)
+    where q->'correct'=p_answers->((n-1)::integer);
+  insert into public.class_progress as progress(lesson_id,version,student_id,score,total)
+    values(p_lesson,p_version,p_student,points,size)
+    on conflict(lesson_id,version,student_id) do update set score=excluded.score,total=excluded.total
+      where progress.score is null;
+  if not found then raise exception 'Тест уже сдан.' using errcode='P0409'; end if;
+end $$;
+
+revoke all on function public.class_progress_summary(uuid),public.class_practice_state(uuid,uuid,integer),
+  public.class_practice_order(uuid,uuid,text,uuid,text,numeric,uuid) from public,anon,authenticated;
+grant execute on function public.class_progress_summary(uuid),public.class_practice_state(uuid,uuid,integer),
+  public.class_practice_order(uuid,uuid,text,uuid,text,numeric,uuid) to service_role;
+-- END included migration: 20261222152805_isolated_class_practice.sql

@@ -46,7 +46,8 @@ try{
   assert.ok((await call("/api/contact?status=closed","GET",undefined,jars.admin)).data.messages.some(item=>item.id===messageId));
   console.log("PASS: administrator key, moderator read-only access, restricted lesson rights, support can close enquiries, self deletion blocked.");
   assert.equal((await call("/api/tournaments")).status,401);assert.equal((await call("/api/leaderboard")).status,401);
-  assert.equal((await call("/api/leaderboard","GET",undefined,jars.user0)).status,200);
+  assert.equal((await call("/api/leaderboard","GET",undefined,jars.user0)).status,409);
+  assert.equal((await call("/api/leaderboard?valuation=equity","GET",undefined,jars.user0)).status,200);
   const dates=[-1,0,1].map(offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10));
   for(const event_date of dates){const result=await call("/api/staff/tournaments","POST",{title,event_date},jars.organizer);assert.equal(result.status,201,JSON.stringify(result.data));eventIds.push(result.data.tournament.id);}
   assert.equal((await call("/api/staff/tournaments","POST",{title,event_date:dates[1]},jars.support)).status,403);

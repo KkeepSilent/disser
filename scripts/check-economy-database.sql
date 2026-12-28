@@ -1,4 +1,5 @@
 begin;
+set local role service_role;
 do $$
 declare uid uuid; other uuid; token text:=encode(extensions.gen_random_bytes(32),'hex'); other_token text:=encode(extensions.gen_random_bytes(32),'hex'); k uuid:=gen_random_uuid(); cash numeric; value jsonb; balance_before numeric; old_quote public.asset_quotes%rowtype; expected numeric; earned numeric; event_id uuid; staff_id uuid; staff_token text:=encode(extensions.gen_random_bytes(32),'hex');
 begin
@@ -17,8 +18,9 @@ begin
  begin perform public.storage_order(other_token,'BTC','sell',1,gen_random_uuid()); raise exception 'other user holding spent'; exception when sqlstate 'P0409' then null; end;
  perform public.storage_order(token,'BTC','sell',0.5,gen_random_uuid());
  if (select balance from public.app_users where id=uid)<>850 then raise exception 'sell balance'; end if;
- update public.asset_quotes set quoted_at=now()-interval '7 minutes' where symbol='BTC';
- begin perform public.storage_order(token,'BTC','buy',1,gen_random_uuid()); raise exception 'stale quote accepted'; exception when sqlstate 'P0409' then null; end;
+ -- Use a different symbol because late updates to the existing BTC mark are ignored.
+ insert into public.asset_quotes(symbol,price_usd,quoted_at,provider) values('ETH',100,now()-interval '7 minutes','CoinGecko');
+ begin perform public.storage_order(token,'ETH','buy',1,gen_random_uuid()); raise exception 'stale quote accepted'; exception when sqlstate 'P0409' then null; end;
  perform public.storage_order(token,'BTC','stake',1,gen_random_uuid());
  update public.user_asset_balances set accrued_at=date_trunc('day',now() at time zone 'UTC') at time zone 'UTC'-interval '12 hours' where user_id=uid and symbol='BTC';
  perform public.accrue_storage_earn(uid,'BTC',date_trunc('day',now() at time zone 'UTC') at time zone 'UTC');
@@ -33,7 +35,11 @@ begin
  if not exists(select 1 from public.user_notifications where user_id=uid and kind='earn') then raise exception 'Earn notification absent'; end if;
  perform public.account_notifications(token,true);
  if (public.account_notifications(token)->>'unread')::integer<>0 then raise exception 'mark read failed'; end if;
+ -- Only the owner can publish this synthetic policy version.
+ reset role;
  insert into public.policy_versions(version,title) values('qa-'||token,'QA');
+ set local role service_role;
+ assert current_user='service_role';
  if not exists(select 1 from public.user_notifications where user_id=uid and kind='policy') then raise exception 'policy notification absent'; end if;
  -- A configured place is paid once, under a locked event and account. Use a past date inside this rolled-back fixture only.
  insert into public.staff_accounts(username,password_hash,role) values('qa_org_'||substr(token,1,12),'scrypt:'||repeat('0',32)||':'||repeat('0',128),'organizer') returning id into staff_id;

@@ -1,2 +1,14 @@
 allowBuilds:
   unrs-resolver: false
+
+# Security fixes for transitive packages (Next pins its own PostCSS).
+overrides:
+  "next>postcss": "^8.5.23"
+  "source-map-js@>=1.0.0 <1.2.2": "1.2.2"
+  "next>sharp": "^0.35.5"
+  "semver@>=7.0.0 <7.8.6": "7.8.6"
+  # Build/lint dependencies also run in CI and must not retain known issues.
+  "postcss-selector-parser@>=6.0.0 <6.1.6": "6.1.6"
+  "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
+  "semver@>=6.0.0 <6.3.2": "6.3.2"
+  "@typescript-eslint/typescript-estree>minimatch": "11.0.10"

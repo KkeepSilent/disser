@@ -21,3 +21,11 @@ Wallet (authoritative balances), portfolio (derived results), current market pri
 3. Invalid, repeated or concurrent requests cannot incorrectly debit or credit assets.
 4. A class trade never mutates personal funds, positions or trade history.
 5. Users without required access cannot bypass the restriction via API.
+
+### Repeated scenario orders and stop-market fills
+
+Each personal scenario Buy/Sell request now requires a client-generated UUID `request_id`. Retrying an uncertain submission uses the original session, quote, side and quantity. The server stores one receipt per account and ID in the same transaction as the execution; replay of the same payload returns a receipt (HTTP 200), not a newly created position. Changing the payload for an already-used ID returns HTTP 409. The browser retains an unresolved order in the current tab's session storage across page reloads and offers an explicit retry. The normal market polling refreshes the account after a replay. Distinct UUIDs still represent distinct orders.
+
+A stop-market order executes against the first available simulated tick at or beyond the stop; it is not guaranteed the exact stop price. Spread, slippage and fees still apply through the existing close routine. For example, on a jump from 100 to 90 with a long stop at 95, the quoted exit is 90 before execution costs. This models gaps; it does not introduce margin-call/liquidation for insolvent positions.
+
+The cash balance is not net equity. The risk denominator, net-equity calculation with cross-scenario and spot valuations, and ranking fairness need separate changes with explicit stale-price and insolvency rules.

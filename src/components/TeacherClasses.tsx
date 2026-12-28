@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { staffRequest } from "@/lib/staff-request";
 import type { ClassReport, ClassTrade, PrivateLesson, TeacherQuestion } from "@/lib/classes";
 import { useLanguage } from "./LanguageProvider";
+import { LessonVideoField, finishVideo, initialVideo } from "./LessonVideo";
 import { LessonDialog } from "./LessonDialog";
 
 const api = "/api/classes/manage";
@@ -89,14 +90,16 @@ const newQuestion=():TeacherQuestion=>({prompt:"",options:["","","",""],correct:
 function ClassLessonEditor({room,lesson,close,saved}:{room:string;lesson?:PrivateLesson;close:()=>void;saved:()=>void}) {
   const { t }=useLanguage();
   const [questions,setQuestions]=useState(lesson?.questions ?? [newQuestion()]);
+  const [videoDraft,setVideoDraft]=useState(() => initialVideo(lesson?.video));
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   function change(index:number,fields:Partial<TeacherQuestion>){setQuestions(q=>q.map((item,i)=>index===i?{...item,...fields}:item));}
   return <LessonDialog title={t(lesson?"Редактировать":"Добавить урок")} onClose={close}><form className="space-y-3" onSubmit={async e=>{
-    e.preventDefault();const fields=new FormData(e.currentTarget);setBusy(true);setError("");
-    try{await staffRequest(api,"POST",{action:"lesson",room,id:lesson?.id??null,version:lesson?.version??0,title:fields.get("title"),material:fields.get("material"),questions,published:fields.has("published")});saved();}catch(e){setError((e as Error).message);}finally{setBusy(false);}
+    e.preventDefault();if(busy)return;const fields=new FormData(e.currentTarget);setBusy(true);setError("");
+    try{const video = await finishVideo(videoDraft, "class", lesson?.id);setVideoDraft(initialVideo(video));await staffRequest(api,"POST",{action:"lesson",room,id:lesson?.id??null,version:lesson?.version??0,title:fields.get("title"),material:fields.get("material"),questions,published:fields.has("published"),video});saved();}catch(e){setError((e as Error).message);}finally{setBusy(false);}
   }}>
     <label className="block">{t("Название")}<input className="class-input" name="title" defaultValue={lesson?.title} maxLength={160} required/></label>
     <label className="block">{t("Лекционный материал")}<textarea className="class-input" rows={8} name="material" defaultValue={lesson?.material} maxLength={40000} required/></label>
+    <fieldset disabled={busy}><LessonVideoField draft={videoDraft} onChange={setVideoDraft} existing={Boolean(lesson)} /></fieldset>
     {questions.map((q,i)=><fieldset key={i} className="space-y-2 rounded-md bg-paper p-3"><legend>{t("Вопрос")} {i+1}</legend>
       <input className="class-input" aria-label={t("Вопрос")} value={q.prompt} required maxLength={1000} onChange={e=>change(i,{prompt:e.target.value})}/>
       {q.options.map((o,j)=><label key={j} className="flex items-center gap-2"><input type="radio" name={"correct"+i} aria-label={t("Правильный ответ")+" "+(j+1)} checked={q.correct===j} onChange={()=>change(i,{correct:j})}/>

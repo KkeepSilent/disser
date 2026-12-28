@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { database } from "./learning-tools.mjs";
@@ -52,7 +53,7 @@ try {
   response = await call("/api/market/live", "POST", { scenario_id: "uptrend-basics", session_id: sessionId, action: "pause" }, first);
   assert.equal(response.status, 200);
   const price = response.data.current_price;
-  response = await call("/api/trades", "POST", { scenario_id: "uptrend-basics", session_id: sessionId, side: "buy", quantity: 0.01, expected_price: price }, first);
+  response = await call("/api/trades", "POST", { scenario_id: "uptrend-basics", session_id: sessionId, side: "buy", request_id: randomUUID(), quantity: 0.01, expected_price: price }, first);
   assert.equal(response.status, 201);
   const tradeId = response.data.trade.id;
   const firstBalance = response.data.balance;
@@ -60,7 +61,7 @@ try {
   assert.equal(response.status, 200); assert.equal(Number(response.data.balance), 3500); assert.equal(response.data.trades.length, 0);
   const foreign = await call(`/api/trades/${tradeId}/close`, "POST", { scenario_id: "uptrend-basics", session_id: response.data.session_id }, second);
   assert.ok([400, 404, 409].includes(foreign.status));
-  response = await call("/api/trades", "POST", { scenario_id: "uptrend-basics", session_id: sessionId, side: "buy", quantity: 0.01, expected_price: price / 2 }, first);
+  response = await call("/api/trades", "POST", { scenario_id: "uptrend-basics", session_id: sessionId, side: "buy", request_id: randomUUID(), quantity: 0.01, expected_price: price / 2 }, first);
   assert.equal(response.status, 409);
   let result = await db.from("app_sessions").update({ expires_at: new Date(Date.now() + 2 * 86400000).toISOString() }).eq("token_hash", hash(first));
   if (result.error) throw Error(result.error.message);

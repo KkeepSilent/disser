@@ -1,3 +1,4 @@
+import { validateLessonVideo } from "@/lib/server/lesson-video";
 import { teacherAccess, field, questions, uuid, invalid, integer, object } from "@/lib/server/classes";
 import { HttpError, json, sameOrigin, staffError } from "@/lib/server/staff-auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
@@ -37,7 +38,19 @@ export async function POST(request: Request) {
     const room=uuid(body.room);
     if (body.action === "lesson") {
       if (typeof body.published!=="boolean") invalid();
-      await rpc("save_class_lesson", { p_teacher: user.id, p_class: room, p_id: body.id===null?null:uuid(body.id), p_version: integer(body.version,0,2147483647), p_title: field(body.title,160), p_material: field(body.material,40000), p_questions: questions(body.questions), p_published: body.published });
+      const id = body.id === null ? null : uuid(body.id);
+      const lesson = { p_teacher: user.id, p_class: room, p_id: id, p_version: integer(body.version,0,2147483647), p_title: field(body.title,160), p_material: field(body.material,40000), p_questions: questions(body.questions), p_published: body.published };
+      if (body.video === undefined) await rpc("save_class_lesson", lesson);
+      else {
+        if (id) {
+          const owned = await db.from("class_lessons").select("id,teaching_classes!inner(teacher_id)")
+            .eq("id", id).eq("class_id", room).eq("teaching_classes.teacher_id", user.id).maybeSingle();
+          if (owned.error) throw owned.error;
+          if (!owned.data) throw new HttpError(403, "Нет доступа к уроку.");
+        }
+        const video = await validateLessonVideo(body.video, "class", id ?? undefined);
+        await rpc("save_class_lesson_with_video", { ...lesson, p_video: video });
+      }
     } else if (body.action === "note") await rpc("save_class_note", { p_teacher: user.id, p_class: room, p_trade: uuid(body.trade), p_note: field(body.note,1000) });
     else if (body.action === "remove") {
       const { data, error } = await db.from("teaching_classes").select("id").eq("teacher_id", user.id).eq("id", room).maybeSingle();

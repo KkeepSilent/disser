@@ -1,5 +1,11 @@
 # Database
 
+## Schema bootstrap and upgrades
+
+For an empty Supabase project, run `node scripts/prepare-schema.mjs --output marketlab-install.sql` at the root of the deployed checkout. Execute the result once in SQL Editor before seeding. The output filename must be new (the generator does not overwrite existing files). The offline generator uses [the schema snapshot](../../supabase-schema.sql) through `20261222152805`, including Telegram, storage minimum and class practice isolation, and appends newer migrations in timestamp order. Do not replay migrations already included in the generated SQL. The [manifest](../../supabase/schema-snapshot.json) records migration history through the snapshot; do not rewrite or backdate migrations.
+
+For an existing database, never execute the bootstrap. Establish which migrations have actually run, then apply only confirmed missing files in timestamp order on a staging copy first. SQL Editor alone does not maintain CLI migration history. Run `node --test scripts/schema-bootstrap.test.mjs` and the [SQL smoke test](../../supabase/tests/bootstrap-schema.sql) on a disposable database for both fresh and upgrade paths. The smoke test rolls back fixtures; it tests database behavior, not external services. See the [detailed migration guide](../ru/database.md#миграции).
+
 ## Tables
 
 - `app_users` — users, balance, role

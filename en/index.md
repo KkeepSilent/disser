@@ -36,7 +36,7 @@ TradeMind Education is an educational simulator for practising trading decisions
 1. Install **Node 24** and **pnpm 12.18.0** (`corepack enable`).
 2. `corepack pnpm install --frozen-lockfile`
 3. Copy `.env.example` to `.env.local`, specify `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
-4. Apply schema: `supabase-schema.sql`, then missing migrations from `supabase/migrations/`.
+4. For a new empty database, run `node scripts/prepare-schema.mjs --output marketlab-install.sql` and execute the generated SQL once in Supabase SQL Editor. For an existing database, apply only confirmed missing migrations in order; never replay the bootstrap. See the [database guide](../docs/en/database.md).
 5. `corepack pnpm dev` → http://127.0.0.1:3000 → access: `edu` / `123`.
 
 ---

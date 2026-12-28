@@ -1,21 +1,21 @@
 import assert from "node:assert/strict";
-import { randomBytes, createHash } from "node:crypto";
-import { database } from "./learning-tools.mjs";
-const db = database(), base = "http://127.0.0.1:3000";
-const username = `qa_path_${randomBytes(5).toString("hex")}`, password = randomBytes(24).toString("base64url");
-let userId, cookie = "";
-async function call(path, body) {
-  const response = await fetch(base + path, { method: body === undefined ? "GET" : "POST", headers: { Origin: base, "Content-Type": "application/json", Cookie: cookie, "x-forwarded-for": username }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30000) });
-  for (const value of response.headers.getSetCookie()) if (value.startsWith("trademind_user=")) cookie = value.split(";")[0];
-  return { status: response.status, data: await response.json() };
-}
-try {
+import { randomUUID, randomBytes } from "node:crypto";
+import { standalone } from "./http-harness.mjs";
+
+export default async function check({ db, base, fetch }) {
+  const username = `qa_path_${randomBytes(5).toString("hex")}`, password = randomBytes(24).toString("base64url");
+  let cookie = "";
+  async function call(path, body) {
+    const response = await fetch(base + path, { method: body === undefined ? "GET" : "POST", headers: { Origin: base, "Content-Type": "application/json", Cookie: cookie, "x-forwarded-for": username }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+    for (const value of response.headers.getSetCookie()) if (value.startsWith("trademind_user=")) cookie = value.split(";")[0];
+    return { status: response.status, data: await response.json() };
+  }
   const created = await db.rpc("create_app_user", { p_username: username, p_password: password, p_balance: 25000, p_role: "user" });
   if (created.error) throw created.error;
-  userId = created.data.id;
+  const userId = created.data.id;
   assert.equal((await call("/api/auth/login", { username, password })).status, 200);
   assert.equal((await call("/api/learning/assessment?kind=post")).status, 403);
-  let initial = (await call("/api/lessons")).data;
+  const initial = (await call("/api/lessons")).data;
   assert.equal(initial.lessons[0].locked, true);
   const baseline = await call("/api/learning/assessment?kind=pre");
   assert.equal(baseline.status, 200);
@@ -34,7 +34,7 @@ try {
   assert.equal((await call(`/api/lessons/${second.id}/attempts`, { version: second.version, answers: [] })).status, 403);
   const market = (await call("/api/market/live?scenario_id=uptrend-basics")).data;
   const common = { scenario_id: "uptrend-basics", session_id: market.session_id, lesson_id: first.id };
-  assert.equal((await call("/api/trades", { ...common, side: "buy", quantity: .01, expected_price: market.current_price, stop_loss: market.current_price * .99, entry_reason: "Учебный план: стоп ниже входа, риск ограничен." })).status, 403);
+  assert.equal((await call("/api/trades", { ...common, side: "buy", request_id: randomUUID(), quantity: .01, expected_price: market.current_price, stop_loss: market.current_price * .99, entry_reason: "Учебный план: стоп ниже входа, риск ограничен." })).status, 403);
   const stored = await db.from("course_lessons").select("quiz").eq("id", first.id).single();
   const answers = stored.data.quiz.map(q => ({ question_id: q.id, option_id: q.correct_option_id }));
   const wrong = stored.data.quiz.map(q => ({ question_id: q.id, option_id: q.options.find(option => option.id !== q.correct_option_id).id }));
@@ -52,7 +52,7 @@ try {
   course = (await call("/api/lessons")).data;
   assert.equal(course.lessons[1].locked, true);
   const paused = (await call("/api/market/live", { ...common, action: "pause" })).data;
-  const opened = await call("/api/trades", { ...common, side: "buy", quantity: .01, expected_price: paused.current_price, stop_loss: paused.current_price * .99, entry_reason: "Учебный план: стоп ниже входа, риск ограничен." });
+  const opened = await call("/api/trades", { ...common, side: "buy", request_id: randomUUID(), quantity: .01, expected_price: paused.current_price, stop_loss: paused.current_price * .99, entry_reason: "Учебный план: стоп ниже входа, риск ограничен." });
   assert.equal(opened.status, 201, JSON.stringify(opened.data));
   const closed = await call(`/api/trades/${opened.data.trade.id}/close`, common);
   assert.equal(closed.status, 200, JSON.stringify(closed.data));
@@ -66,7 +66,7 @@ try {
     const graded = await call(`/api/lessons/${lesson.id}/attempts`, { version: lesson.version, answers });
     assert.equal(graded.status, 200, JSON.stringify(graded.data));
     const values = { ...common, lesson_id: lesson.id };
-    const opened = await call("/api/trades", { ...values, side: "buy", quantity: .01, expected_price: paused.current_price, stop_loss: paused.current_price * .99, entry_reason: "Учебный план: стоп ниже входа, риск ограничен." });
+    const opened = await call("/api/trades", { ...values, side: "buy", request_id: randomUUID(), quantity: .01, expected_price: paused.current_price, stop_loss: paused.current_price * .99, entry_reason: "Учебный план: стоп ниже входа, риск ограничен." });
     assert.equal(opened.status, 201, JSON.stringify(opened.data));
     const closed = await call(`/api/trades/${opened.data.trade.id}/close`, values);
     assert.equal(closed.status, 200); assert.equal(closed.data.practice_completed, true);
@@ -78,16 +78,12 @@ try {
   const postResult = await call("/api/learning/assessment", { kind: "post", answers: postAnswers });
   assert.equal(postResult.status, 200, JSON.stringify(postResult.data)); assert.equal(postResult.data.score, 6);
   course = (await call("/api/lessons")).data;
+  assert.equal(course.lessons.length, 4);
   assert.equal(course.assessments.find(item => item.kind === "post").metrics.trade_count, 4);
   assert.equal(course.assessments.find(item => item.kind === "post").metrics.stop_usage_percent, 100);
   assert.equal(course.assessments.find(item => item.kind === "pre").score, 3);
   console.log("PASS: initial/final assessments (3/6 → 6/6), protected final test, server course locks, adaptive review grows, DB grading, planned closed trades unlock all stages, persisted trading metrics.");
-} finally {
-  if (cookie) await call("/api/auth/logout", {});
-  if (userId) {
-    const hash = createHash("sha256").update(`user:${userId}`).digest("hex");
-    for (const table of ["course_attempts", "course_progress"]) { const result = await db.from(table).delete().eq("learner_hash", hash); if (result.error) throw result.error; }
-    const result = await db.from("app_users").delete().eq("id", userId).eq("username", username);
-    if (result.error) throw result.error;
-  }
+  assert.equal((await call("/api/auth/logout", {})).status, 200);
 }
+
+await standalone(import.meta.url, check);

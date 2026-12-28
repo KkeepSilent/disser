@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const user = await requireUser();
     if (!user) return unauthorized();
     const db = getSupabaseAdmin();
-    const { data, error } = await db.from("course_lessons").select("id,slug,position,duration_minutes,published,version,content,quiz").eq("published", true).order("position").order("slug");
+    const { data, error } = await db.from("course_lessons").select("id,slug,position,duration_minutes,published,version,content,quiz,video").eq("published", true).order("position").order("slug");
     if (error) throw error;
     const hash = await learnerHash(request, true, user.id);
     let progress: CourseProgress[] = [];
@@ -30,6 +30,7 @@ export async function GET(request: Request) {
       const visible = publicLesson(lesson);
       if (locked) {
         visible.quiz = [];
+        delete visible.video;
         for (const language of lesson.content.kk ? ["ru", "en", "kk"] as const : ["ru", "en"] as const) { const material = lesson.content[language]!; visible.content = { ...visible.content, [language]: { title: material.title, description: material.description, goal: "", sections: [], example: "", exercise: [] } }; }
       }
       return { ...withKazakhFallback(visible), locked, question_count: lesson.quiz.length };

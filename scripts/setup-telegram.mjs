@@ -1,7 +1,9 @@
 const { TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET } = process.env;
 const origin = new URL(process.argv[2]);
-if (origin.protocol !== "https:" || !TELEGRAM_BOT_TOKEN || !/^[\w-]{32,256}$/.test(TELEGRAM_WEBHOOK_SECRET ?? "")) {
-  throw new Error("Provide an HTTPS site URL, TELEGRAM_BOT_TOKEN and a 32–256 character TELEGRAM_WEBHOOK_SECRET.");
+const configured = new URL(process.env.SITE_URL ?? "");
+if (origin.protocol !== "https:" || origin.href !== origin.origin + "/" ||
+    configured.href !== configured.origin + "/" || origin.origin !== configured.origin || !TELEGRAM_BOT_TOKEN || !/^[\w-]{32,256}$/.test(TELEGRAM_WEBHOOK_SECRET ?? "")) {
+  throw new Error("Provide an HTTPS site origin matching SITE_URL, TELEGRAM_BOT_TOKEN and a 32–256 character TELEGRAM_WEBHOOK_SECRET.");
 }
 const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook`, {
   method: "POST", headers: { "Content-Type": "application/json" },

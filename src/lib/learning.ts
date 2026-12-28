@@ -1,3 +1,5 @@
+import type { LessonVideo } from "./lesson-video";
+
 // kk (казахский) необязателен: без перевода показывается русский текст.
 export type LocalizedText = { ru: string; en: string; kk?: string };
 export type LessonMaterial = {
@@ -24,6 +26,7 @@ export type CourseLesson = {
   version: number;
   content: { ru: LessonMaterial; en: LessonMaterial; kk?: LessonMaterial };
   quiz: QuizQuestion[];
+  video?: LessonVideo | null;
   locked?: boolean;
   question_count?: number;
 };

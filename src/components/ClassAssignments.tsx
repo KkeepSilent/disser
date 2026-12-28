@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LessonVideoPlayer } from "./LessonVideo";
 import { LessonDialog } from "./LessonDialog";
 import { useLanguage } from "./LanguageProvider";
 import type { Assignment } from "@/lib/classes";
@@ -36,6 +37,7 @@ export function ClassAssignments({ initial }: { initial: Assignment[] }) {
       </button>)}</div></>}
     {!lesson && error && <p role="alert">{t(error)}</p>}
     {lesson && <LessonDialog title={lesson.title} onClose={() => setSelected("")}>
+      {lesson.video && <LessonVideoPlayer key={lesson.id + lesson.version} video={lesson.video} scope="class" lessonId={lesson.id} title={lesson.title} />}
       <p className="whitespace-pre-wrap">{lesson.material}</p>
       <AssignedQuiz key={lesson.id + lesson.version} lesson={lesson} busy={busy} onSubmit={submit} />
       {error && <p role="alert">{t(error)}</p>}

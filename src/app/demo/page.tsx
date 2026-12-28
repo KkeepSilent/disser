@@ -10,6 +10,7 @@ export default async function Demo() {
   if (error) throw error;
   if (!data) return <main className="p-8">Демонстрационный урок скоро появится.</main>;
   const lesson = publicLesson(data as EditableLesson);
+  delete lesson.video;
   lesson.quiz = lesson.quiz.slice(0, 1);
   return <DemoExperience lesson={withKazakhFallback(lesson)} answerId={data.quiz[0].correct_option_id} />;
 }
